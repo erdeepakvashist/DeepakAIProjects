@@ -346,7 +346,7 @@
     <h2>Class is ready.</h2>
     <p>I will teach Chapter 11, Root and Shoot, from the pages in your photographs. The board shows that page while I explain it. When the book has a video or an activity QR code, it plays beside the page.</p>
     <p>I will stop for a short question after each idea. At the end there is a test. The pass mark is 8 out of 10, which is 80%. A lower score means a new test, until the mark is high enough.</p>
-    <p>Turn the sound on. I speak as an Indian woman, at 80 percent of normal speed.</p>
+    <p>Turn the sound on. I speak in a woman's voice, at 80 percent of normal speed.</p>
     <button class="btn primary" id="start-btn" type="button">Start the lesson</button>
   </article>
 </div>
@@ -1014,22 +1014,38 @@ function button(label, cls, fn) {
   return b;
 }
 
-function pickVoice() {
-  const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-  const blob = v => (v.name || "") + " " + (v.voiceURI || "") + " " + (v.lang || "");
-  const female = v => /female|heera|neerja|swara|aditi|veena/i.test(blob(v)) && !/\bmale\b/i.test(blob(v));
-  const male = v => (/\bmale\b|ravi|prabhat|hemant|rishi|madhur/i.test(blob(v))) && !/female/i.test(blob(v));
-  const indian = voices.filter(v => /en[-_]IN/i.test(v.lang || "") || /india|indian/i.test(blob(v)));
-  const women = indian.filter(female);
-  if (women.length) {
-    return women.find(v => /neerja/i.test(v.name || ""))
-      || women.find(v => /heera/i.test(v.name || ""))
-      || women.find(v => /swara/i.test(v.name || ""))
-      || women.find(v => /veena/i.test(v.name || ""))
-      || women[0];
-  }
-  return indian.find(v => !male(v)) || null;
+function appleSpeech() {
+  const ua = navigator.userAgent || "";
+  return /applewebkit/i.test(ua) && !/chrome|chromium|edg|opr|android/i.test(ua);
 }
+
+function pickVoice() {
+  if (!window.speechSynthesis) return null;
+  let voices = speechSynthesis.getVoices();
+  if (!voices.length) voices = speechSynthesis.getVoices();
+  const blob = v => (v.name || "") + " " + (v.voiceURI || "") + " " + (v.lang || "");
+  const male = v => (/\bmale\b|rishi|ravi|prabhat|hemant|madhur|daniel|\balex\b|fred|oliver|aaron|arthur|gordon|ralph|albert|david|thomas/i.test(blob(v))) && !/female/i.test(blob(v));
+  const female = v => !male(v) && /female|heera|neerja|swara|aditi|veena|samantha|karen|moira|tessa|victoria|serena|fiona|susan|allison|ava|kathy|zira|hazel/i.test(blob(v));
+  const women = voices.filter(female);
+  const indianWomen = women.filter(v => /en[-_]IN/i.test(v.lang || "") || /india|indian/i.test(blob(v)));
+  if (indianWomen.length) {
+    return indianWomen.find(v => /neerja/i.test(v.name || ""))
+      || indianWomen.find(v => /heera/i.test(v.name || ""))
+      || indianWomen.find(v => /swara/i.test(v.name || ""))
+      || indianWomen.find(v => /veena/i.test(v.name || ""))
+      || indianWomen[0];
+  }
+  let englishWomen = women.filter(v => /^en[-_]/i.test(v.lang || ""));
+  if (appleSpeech()) englishWomen = englishWomen.filter(v => !/en[-_]GB/i.test(v.lang || ""));
+  return englishWomen.find(v => /samantha/i.test(v.name || ""))
+    || englishWomen.find(v => /karen/i.test(v.name || ""))
+    || englishWomen.find(v => /moira/i.test(v.name || ""))
+    || englishWomen.find(v => /tessa/i.test(v.name || ""))
+    || englishWomen[0]
+    || null;
+}
+
+let appleSpeechKeepAlive = 0;
 
 function speak(text) {
   const my = ++token;
@@ -1041,16 +1057,37 @@ function speak(text) {
       settled = true;
       resolve(my);
     };
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.8;
-    u.lang = "en-IN";
-    const voice = pickVoice();
-    if (voice) u.voice = voice;
-    u.onend = finish;
-    u.onerror = finish;
-    speechSynthesis.resume();
-    speechSynthesis.speak(u);
+    const start = () => {
+      if (my !== token) { finish(); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.8;
+      u.pitch = 1;
+      u.lang = "en-US";
+      const voice = pickVoice();
+      if (voice) {
+        u.voice = voice;
+        if (voice.lang) u.lang = String(voice.lang).replace("_", "-");
+      }
+      u.onend = finish;
+      u.onerror = finish;
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+      if (appleSpeech() && !appleSpeechKeepAlive) {
+        appleSpeechKeepAlive = setInterval(() => {
+          if (speechSynthesis.speaking) speechSynthesis.resume();
+        }, 8000);
+      }
+    };
+    const busy = speechSynthesis.speaking || speechSynthesis.pending;
+    if (appleSpeech() && busy) {
+      speechSynthesis.cancel();
+      setTimeout(start, 120);
+    } else if (appleSpeech()) {
+      start();
+    } else {
+      speechSynthesis.cancel();
+      start();
+    }
     setTimeout(finish, Math.min(60000, 2500 + text.length * 115));
   });
 }
