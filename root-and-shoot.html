@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 11 · Root and Shoot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Source+Sans+3:wght@400;560;680&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #241c14;
+    --ink-soft: #5c5146;
+    --paper: #f6f1e7;
+    --board: #efe4d2;
+    --frame: #6e5132;
+    --room: #1e1914;
+    --rail: #2a241c;
+    --line: #e2d5c3;
+    --accent: #9c4221;
+    --accent-ink: #fff8f3;
+    --good: #1f6b43;
+    --good-bg: #e5f3ea;
+    --bad: #8d3428;
+    --bad-bg: #f8e8e4;
+    --mark: #c9842a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--room);
+    height: 100%;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .room {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr) 380px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  header.top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    color: #f3eadf;
+    border-bottom: 1px solid #3a3128;
+  }
+  header.top h1 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 20px;
+    font-weight: 640;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  header.top p { margin: 0; color: #cbbba8; font-size: 14px; }
+  .grow { flex: 1; }
+  .mark-pill {
+    border: 1px solid #6b5340;
+    color: #f0d7b4;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+  nav.steps {
+    background: var(--rail);
+    color: #efe6da;
+    overflow: auto;
+    padding: 10px;
+    border-right: 1px solid #3a3128;
+  }
+  nav.steps button.step {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: #e7dccf;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 4px;
+  }
+  nav.steps button.step small {
+    display: block;
+    color: #b5a594;
+    font-size: 12px;
+  }
+  nav.steps button.step.on {
+    background: #3d3228;
+    color: white;
+  }
+  nav.steps button.step.done small { color: #d7b48a; }
+  .stage {
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+    display: flex;
+  }
+  .board {
+    flex: 1;
+    min-width: 0;
+    background: var(--frame);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .board-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: #f3e6d4;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .board-face {
+    flex: 1;
+    min-height: 0;
+    background: var(--board);
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: 1fr;
+    overflow: hidden;
+  }
+  .board-face.split { grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr); }
+  .page-wrap, .media-wrap {
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    background: #e7dccb;
+  }
+  .page-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #e7dccb;
+  }
+  .media-wrap {
+    display: flex;
+    flex-direction: column;
+    background: #16130f;
+    border-left: 3px solid var(--frame);
+  }
+  .media-wrap header {
+    color: #f6efe4;
+    padding: 8px 10px;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+  }
+  .media-wrap header a { color: #f0d7b4; }
+  .media-wrap iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: black;
+    min-height: 220px;
+  }
+  aside.teacher {
+    background: var(--paper);
+    border-left: 1px solid #3a3128;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .teacher-head {
+    padding: 14px 16px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .teacher-head span {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 680;
+  }
+  .teacher-head strong {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 22px;
+    font-weight: 640;
+  }
+  .said {
+    margin: 14px 16px;
+    font-family: Fraunces, Georgia, serif;
+    font-size: 22px;
+    line-height: 1.35;
+    font-weight: 520;
+  }
+  .controls, .check, .test {
+    margin: 0 16px 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.btn {
+    background: white;
+    border: 1px solid #d9cbb8;
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--ink);
+  }
+  button.btn.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  button.btn:disabled { opacity: 0.45; cursor: default; }
+  .check h3, .test h3 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 18px;
+    margin: 0 0 8px;
+  }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choices button {
+    text-align: left;
+    background: white;
+    border: 1px solid #d9cbb8;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .choices button.good { background: var(--good-bg); border-color: var(--good); }
+  .choices button.bad { background: var(--bad-bg); border-color: var(--bad); }
+  .note {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: white;
+    border: 1px solid var(--line);
+    line-height: 1.4;
+  }
+  .note.good { background: var(--good-bg); border-color: #b7dcc6; }
+  .note.bad { background: var(--bad-bg); border-color: #efc7c0; }
+  .test .q {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .test .q p { margin: 0 0 8px; font-weight: 680; }
+  .test label {
+    display: flex;
+    gap: 8px;
+    padding: 4px 0;
+    align-items: flex-start;
+  }
+  .scoreline {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 28px;
+    margin: 0 0 6px;
+  }
+  .history { font-size: 14px; color: var(--ink-soft); margin: 8px 0; }
+  .history div { padding: 2px 0; }
+  .gate {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 16, 12, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 5;
+  }
+  .gate article {
+    background: var(--paper);
+    max-width: 520px;
+    border-radius: 16px;
+    padding: 28px 28px 22px;
+  }
+  .gate h2 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 32px;
+    margin: 0 0 8px;
+  }
+  .gate p { margin: 0 0 10px; line-height: 1.45; color: var(--ink-soft); }
+  .hidden { display: none !important; }
+  @media (max-width: 980px) {
+    .room {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto minmax(320px, 52vh) auto;
+      height: auto;
+      min-height: 100%;
+    }
+    nav.steps { display: flex; gap: 6px; overflow: auto; border-right: 0; }
+    nav.steps button.step { width: auto; min-width: 160px; }
+    .board-face.split { grid-template-columns: 1fr; }
+    .media-wrap { border-left: 0; border-top: 3px solid var(--frame); min-height: 280px; }
+    aside.teacher { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="room">
+  <header class="top">
+    <div>
+      <h1>Chapter 11 · Root and Shoot</h1>
+      <p>The board shows the textbook page. The book video plays beside it.</p>
+    </div>
+    <div class="grow"></div>
+    <a href="scienceTeacher/" style="color:#f0d7b4;text-decoration:none">scienceTeacher</a>
+    <div class="mark-pill" id="attempt-pill">Pass mark 80%</div>
+  </header>
+  <nav class="steps" id="steps"></nav>
+  <main class="stage">
+    <section class="board" aria-label="Classroom board">
+      <div class="board-label">
+        <span id="board-kicker">Board</span>
+        <span id="board-page"></span>
+      </div>
+      <div class="board-face" id="board-face">
+        <div class="page-wrap">
+          <img id="page" alt="Lesson board">
+        </div>
+        <div class="media-wrap hidden" id="media">
+          <header>
+            <span id="media-title">Video</span>
+            <a id="media-open" href="#" target="_blank" rel="noopener">Open in a new tab</a>
+          </header>
+          <iframe id="media-frame" title="Textbook video or activity" allow="autoplay; fullscreen" allowfullscreen></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+  <aside class="teacher" aria-label="Teacher">
+    <div class="teacher-head">
+      <span id="mode-label">Teacher</span>
+      <strong id="step-title">Root and Shoot</strong>
+    </div>
+    <div class="said" id="said"></div>
+    <div class="controls" id="controls"></div>
+    <div class="check hidden" id="check"></div>
+    <div class="test hidden" id="test"></div>
+  </aside>
+</div>
+<div class="gate" id="gate">
+  <article>
+    <h2>Class is ready.</h2>
+    <p>I will teach Chapter 11, Root and Shoot, from the pages in your photographs. The board shows that page while I explain it. When the book has a video or an activity QR code, it plays beside the page.</p>
+    <p>I will stop for a short question after each idea. At the end there is a test. The pass mark is 8 out of 10, which is 80%. A lower score means a new test, until the mark is high enough.</p>
+    <p>Turn the sound on. The lesson is spoken.</p>
+    <button class="btn primary" id="start-btn" type="button">Start the lesson</button>
+  </article>
+</div>
+<script>
+const PLAYER = "https://qrassets.s3.ap-south-1.amazonaws.com/videoplayertemplate/index.html?videofile=";
+const ASSET = "https://qrassets.s3.ap-south-1.amazonaws.com/ICare2023/ICare4/Chapter11/";
+function video(id) {
+  return PLAYER + ASSET + id + "/master.m3u8";
+}
+function activity(id) {
+  return ASSET + id + "/index.html";
+}
+
+const LESSON = [
+  {
+    id: "open",
+    kicker: "Page 68",
+    title: "Opening the chapter",
+    page: "pages-roots/68-root.jpg",
+    alt: "Textbook page 68, Chapter 11 Root and Shoot, with the warm-up and the root section",
+    lines: [
+      "Good afternoon. Open Chapter 11, Root and Shoot. The board is page 68 from your book. Keep your eyes on that page.",
+      "The warm-up says: draw a plant in your notebook, and label the parts of the plant.",
+      "Roots, stem, leaves, flowers, fruits and seeds are parts of a plant. Different parts have different jobs. Together they help the plant grow.",
+      "A plant has two main parts, the root and the shoot. Today we learn both. We will watch the book video when its QR code appears, and we will stop for a question after each part.",
+      "At the end there is a test. You need 8 out of 10 to pass."
+    ]
+  },
+  {
+    id: "parts",
+    kicker: "Page 68",
+    title: "Root and shoot",
+    page: "pages-roots/68-root.jpg",
+    alt: "Textbook page 68 showing that a plant has a root and a shoot",
+    lines: [
+      "Stay on page 68. Find the sentence that says a plant has two main parts.",
+      "The root is the part that usually grows below the ground, under the soil.",
+      "The shoot is the part that grows above the ground. On your drawing, put the root under the soil, and the stem, leaves, flower, fruit and seeds above it."
+    ],
+    check: {
+      q: "The two main parts of a plant are the",
+      choices: ["root and the shoot", "petal and the sepal", "anther and the filament", "fruit and the seed only"],
+      answer: 0,
+      why: "The page says a plant has two main parts, the root and the shoot.",
+      retry: {
+        q: "The root usually grows",
+        choices: ["above the ground", "below the ground", "inside the flower", "on the petal"],
+        answer: 1,
+        why: "The root usually grows below the ground, under the soil. The shoot grows above the ground."
+      }
+    }
+  },
+  {
+    id: "types",
+    kicker: "Page 68",
+    title: "Taproot and fibrous root",
+    page: "pages-roots/68-root.jpg",
+    alt: "Textbook page 68 with the drawings labelled A taproot and A fibrous root",
+    lines: [
+      "Still on page 68. Roots are mainly of two types, taproot and fibrous root. Look at the two drawings on the right of the page.",
+      "A taproot is a thick main root that grows downwards. Many small roots grow from it. The drawing is labelled A taproot.",
+      "Mango, radish, carrot and Hibiscus have taproots.",
+      "A fibrous root is a number of thin roots that arise from the end of the stem. It looks bushy, and it has no main root. That drawing is labelled A fibrous root.",
+      "Wheat, grass and onion have fibrous roots."
+    ],
+    check: {
+      q: "Which plant has a taproot?",
+      choices: ["wheat", "grass", "carrot", "onion"],
+      answer: 2,
+      why: "Carrot has a thick main root, so it is a taproot. Wheat, grass and onion have fibrous roots.",
+      retry: {
+        q: "A fibrous root",
+        choices: ["has one thick main root", "looks bushy and has no main root", "grows above the water", "is the stalk of a flower"],
+        answer: 1,
+        why: "A fibrous root is a bunch of thin roots. It looks bushy and has no main root."
+      }
+    }
+  },
+  {
+    id: "functions",
+    kicker: "Page 69",
+    title: "Functions of roots",
+    page: "pages-roots/69-special.jpg",
+    alt: "Textbook page 69, Functions of roots, with the note on soil erosion",
+    lines: [
+      "Turn to page 69. The heading is Functions of roots. Read the three bullet points with me.",
+      "Roots help the plant stay fixed to the soil.",
+      "Roots absorb water and minerals from the soil. The plant uses them for making food.",
+      "Roots also hold the soil and stop it being washed away. That slows down soil erosion.",
+      "The note at the bottom of the page says soil erosion is the wearing away of the land surface by physical forces."
+    ],
+    check: {
+      q: "Which of these is a function of a root?",
+      choices: ["Absorbing water and minerals", "Making pollen", "Changing a flower into a fruit", "Holding the anther"],
+      answer: 0,
+      why: "Roots absorb water and minerals from the soil. They also fix the plant and hold the soil.",
+      retry: {
+        q: "Roots slow down soil erosion because they",
+        choices: ["hold the soil", "make the petals", "store pollen", "grow the sepal"],
+        answer: 0,
+        why: "Roots hold the soil so it is not washed away. That slows down soil erosion."
+      }
+    }
+  },
+  {
+    id: "special",
+    kicker: "Page 69",
+    title: "Special roots",
+    page: "pages-roots/69-special.jpg",
+    alt: "Textbook page 69 with special roots, the banyan photograph, the strawberry photograph, and the VID code",
+    lines: [
+      "Stay on page 69. Some roots do a special job. The two photographs are on the right.",
+      "Food-storage roots store extra food as starch. Carrot, beetroot and sweet potato have food-storage roots.",
+      "Water-storage roots store water. Pumpkin and Asparagus have them. These plants usually grow where there is little or no rain.",
+      "Prop roots grow downwards from the stem or the branches. Look at the photograph labelled Prop roots of a banyan tree. They can grow deep and give the plant extra support.",
+      "Buttress roots grow around all sides. The fig tree has them. They are often found where the soil is poor. They help the plant absorb more nutrients, and they do not grow deep.",
+      "Propagative roots help a plant multiply. To propagate means to produce more of oneself. Look at the strawberry photograph. Buds grow along the roots, near the surface, and those buds become new plants.",
+      "The Fact Corner says the first root that comes from a plant is called the radicle.",
+      "This page has a video QR code labelled VID. We will watch that video now."
+    ],
+    media: [{
+      afterLine: 7,
+      kind: "video",
+      title: "Video · special roots",
+      url: video("ic4ch11vid1")
+    }],
+    check: {
+      q: "The banyan tree in the photograph has",
+      choices: ["prop roots", "breathing roots", "only a fibrous root", "petals"],
+      answer: 0,
+      why: "The photograph is labelled Prop roots of a banyan tree. Those roots grow down and support the plant.",
+      retry: {
+        q: "Carrot, beetroot and sweet potato have",
+        choices: ["water-storage roots", "food-storage roots", "breathing roots", "buttress roots"],
+        answer: 1,
+        why: "They store extra food as starch, so they are food-storage roots."
+      }
+    }
+  },
+  {
+    id: "breathing",
+    kicker: "Page 70",
+    title: "Breathing roots",
+    page: "pages-roots/70-shoot.jpg",
+    alt: "Textbook page 70 opening with mangrove trees and breathing roots",
+    lines: [
+      "Turn to page 70. The top of the page is breathing roots. Look at the photograph of the mangrove trees.",
+      "Plants like the mangrove have breathing roots. These roots grow above the water.",
+      "They are usually found in swampy areas. The soil there is clayey. It holds a lot of water, so it does not hold much air.",
+      "Breathing roots help the plant take in more air."
+    ],
+    check: {
+      q: "Mangrove grows in",
+      choices: ["clayey soil", "black soil", "alluvial soil", "red soil"],
+      answer: 0,
+      why: "The page says the soil in these swampy areas is clayey. It holds a lot of water and little air.",
+      retry: {
+        q: "Breathing roots grow",
+        choices: ["deep under dry soil", "above the water", "inside the fruit", "on the petal"],
+        answer: 1,
+        why: "Breathing roots grow above the water so the plant can take in more air."
+      }
+    }
+  },
+  {
+    id: "shoot",
+    kicker: "Page 70",
+    title: "The shoot",
+    page: "pages-roots/70-shoot.jpg",
+    alt: "Textbook page 70 section headed Shoot",
+    lines: [
+      "Stay on page 70 and find the heading Shoot.",
+      "Parts of a plant that grow above the ground form the shoot. The stem is the main part of the shoot.",
+      "Some plants have strong stems. Some have weak stems. The stem keeps the plant upright and straight.",
+      "The stem carries water and nutrients to the other parts of the plant.",
+      "Some stems store extra food made by the plant. Potato, ginger and sugar cane do this.",
+      "Leaves, flowers, buds and fruits grow on the stem. Flowers and fruits help a plant reproduce."
+    ],
+    check: {
+      q: "Which of these stores extra food in the stem?",
+      choices: ["carrot", "potato", "beetroot", "radish"],
+      answer: 1,
+      why: "Potato, ginger and sugar cane store food in the stem. Carrot, beetroot and radish store food in the root.",
+      retry: {
+        q: "The main part of the shoot is the",
+        choices: ["root", "stem", "seed", "pollen"],
+        answer: 1,
+        why: "The page says the stem is the main part of the shoot."
+      }
+    }
+  },
+  {
+    id: "match",
+    kicker: "Page 70",
+    title: "Quick Connect",
+    page: "pages-roots/70-shoot.jpg",
+    alt: "Textbook page 70 Quick Connect matching box and the INT code",
+    lines: [
+      "The Quick Connect box is on this same page. It says Match the following.",
+      "Taproot matches carrot. A carrot has one thick main root.",
+      "Water-storage root matches pumpkin.",
+      "Prop root matches the banyan tree.",
+      "Fibrous root matches onion.",
+      "The page has an interactive QR code labelled INT. It is the same matching activity. We will open it beside the page."
+    ],
+    media: [{
+      afterLine: 5,
+      kind: "activity",
+      title: "Activity · match the roots",
+      url: activity("ic4ch11int1")
+    }],
+    check: {
+      q: "Which pair is correct?",
+      choices: ["taproot and onion", "fibrous root and carrot", "prop root and banyan tree", "water-storage root and wheat"],
+      answer: 2,
+      why: "Prop root matches the banyan tree. Taproot matches carrot, water-storage root matches pumpkin, and fibrous root matches onion.",
+      retry: {
+        q: "A pumpkin has a",
+        choices: ["water-storage root", "prop root", "breathing root", "petal"],
+        answer: 0,
+        why: "Pumpkin is the example of a water-storage root on this page."
+      }
+    }
+  },
+  {
+    id: "flowers",
+    kicker: "Page 70",
+    title: "Flowers and seeds",
+    page: "pages-roots/70-shoot.jpg",
+    alt: "Textbook page 70 section headed Flowers and the Activity Corner",
+    lines: [
+      "Look at the bottom of page 70. The heading is Flowers.",
+      "Most flowers change into fruits. Most fruits have one or many seeds inside them.",
+      "Seeds grow into new plants. That is how flowers help a plant reproduce.",
+      "The Activity Corner asks you to collect freshly fallen flowers from a park, then compare how they are different and how they are alike."
+    ],
+    check: {
+      q: "How do flowers help a plant reproduce?",
+      choices: ["Seeds from the fruit can grow into new plants", "Roots store starch", "The stem holds the soil", "Sepals make the food"],
+      answer: 0,
+      why: "Most flowers become fruits. The seeds inside can grow into new plants.",
+      retry: {
+        q: "Most flowers change into",
+        choices: ["roots", "fruits", "taproots", "soil"],
+        answer: 1,
+        why: "The page says most flowers change into fruits."
+      }
+    }
+  },
+  {
+    id: "parts-flower",
+    kicker: "Page 71",
+    title: "Parts of a flower",
+    page: "pages-roots/71-flower.jpg",
+    alt: "Textbook page 71 with the labelled drawing Parts of a flower",
+    lines: [
+      "Turn to page 71, Parts of a flower. The drawing labels petals, stamen, pistil, sepal and pedicel.",
+      "The pedicel is the stalk of a flower.",
+      "Sepals may be green, or coloured like petals. They enclose the flower bud and protect it until it blossoms.",
+      "Most petals are brightly coloured and sweet-smelling. They enclose and protect the male and female parts.",
+      "The stamen is the male part. It has an anther and a filament. The anther is the upper part, and it contains pollen grains. The filament is the thin stalk, and the anther sits on top of it.",
+      "The pistil is the female part. It is also called the carpel. It is at the centre of the flower and it produces ovules. It has a stigma, a style and an ovary.",
+      "The stigma is the sticky surface on top. The style is the stalk that joins the stigma to the ovary. The ovary is the swollen base, and it contains the ovules.",
+      "The stigma receives pollen grains. The pollen reaches the ovary, and after fertilisation the ovules become seeds.",
+      "A seed produces a new plant by germination. Seeds need air, water and warmth to germinate. Not all seeds germinate."
+    ],
+    check: {
+      q: "The male reproductive part of a flower is the",
+      choices: ["pistil", "stamen", "pedicel", "ovary"],
+      answer: 1,
+      why: "The stamen is the male part. It is made of an anther and a filament. The pistil is the female part.",
+      retry: {
+        q: "Seeds need which three things to germinate?",
+        choices: ["air, water and warmth", "only a florist", "petals, sepals and a mandi", "a taproot, a fig and a banyan"],
+        answer: 0,
+        why: "The page says seeds need air, water and warmth. Not every seed grows into a new plant."
+      }
+    }
+  },
+  {
+    id: "uses",
+    kicker: "Page 72",
+    title: "Seasons and uses of flowers",
+    page: "pages-roots/72-uses.jpg",
+    alt: "Textbook page 72 on flowering seasons, uses of flowers, and rangoli",
+    lines: [
+      "Page 72 is on the board. Different flowers bloom at different times of the year.",
+      "Spring is the season between winter and summer. The weather becomes warmer, and leaves and plants start to grow again. Most flowers bloom in spring.",
+      "We use flowers for rangoli, garlands and decoration.",
+      "Flower extracts of jasmine and mogra are used to make perfumes and soaps. Extracts of rose and Hibiscus are used to make sherbets. Extracts of sunflower and mustard are used to make hair oils and cooking oils.",
+      "Flowers of cauliflower and broccoli are eaten as vegetables.",
+      "We often give flowers on birthdays and weddings. We usually buy them from a florist. A florist is a person who sells flowers.",
+      "A florist buys flowers from local farms or from a flower mandi, which is a wholesale flower market. Some florists grow flowers. Some flowers are brought from other countries.",
+      "Phool Walon Ki Sair, the Procession of Florists, is an annual celebration by the flower sellers of Delhi. The book asks you to find out when it is celebrated. It is usually held after the rains.",
+      "The photograph in Subject Connect is a rangoli. Rangoli is a pattern, usually made from rice flour and sugar, or from cereals, pulses, grains, flowers, sand or beads. The dots and lines make a design on the floor."
+    ],
+    check: {
+      q: "A person who sells flowers is called a",
+      choices: ["radicle", "florist", "filament", "mandi"],
+      answer: 1,
+      why: "A florist works in, or owns, a shop that sells flowers. A flower mandi is the wholesale market.",
+      retry: {
+        q: "Most flowers bloom in",
+        choices: ["spring", "the middle of a hard winter only", "the soil", "the root"],
+        answer: 0,
+        why: "The page says most flowers bloom during spring."
+      }
+    }
+  },
+  {
+    id: "keywords",
+    kicker: "Page 73",
+    title: "Keywords and wrap-up",
+    page: "pages-roots/73-keywords.jpg",
+    alt: "Textbook page 73 with the keyword box and the roots wrap-up map",
+    lines: [
+      "Page 73 starts with the keywords. Read the four boxes.",
+      "Root: the part of a plant that grows below the soil.",
+      "Shoot: the part of a plant that grows above the soil.",
+      "Flower: the reproductive part of a plant.",
+      "Germination: the process by which a seed produces a new plant.",
+      "The wrap-up map is under the keywords. Types of roots are taproot and fibrous root.",
+      "Special roots on the map are food-storage, water-storage, prop, buttress, propagative and breathing roots."
+    ],
+    check: {
+      q: "Germination is",
+      choices: ["the wearing away of soil", "a seed producing a new plant", "a shop that sells flowers", "the stalk of a flower"],
+      answer: 1,
+      why: "Germination is the process by which a seed produces a new plant.",
+      retry: {
+        q: "The shoot grows",
+        choices: ["below the soil", "above the soil", "only inside a pollen grain", "around a banyan branch"],
+        answer: 1,
+        why: "The keyword says the shoot is the part that grows above the soil."
+      }
+    }
+  },
+  {
+    id: "ex-a",
+    kicker: "Page 73",
+    title: "Exercise A",
+    page: "pages-roots/73-keywords.jpg",
+    alt: "Textbook page 73 Exercise A, choose the correct options, with the INT code",
+    lines: [
+      "Exercise A is at the bottom of page 73. The heading says Choose the correct options.",
+      "Question 1 asks which is not a function of a root. Absorption of water, absorption of minerals, and storage of food are functions. Synthesis of food is not. The answer is synthesis of food.",
+      "Question 2: mangrove grows in clayey soil.",
+      "Question 3 is at the top of the next page. Which is not the female part of a flower? Ovary, style and stigma belong to the pistil. The sepal does not. The answer is sepal.",
+      "The QR code on this page is labelled INT. It is the same set of questions. We will open it beside the page."
+    ],
+    media: [{
+      afterLine: 4,
+      kind: "activity",
+      title: "Activity · choose the correct option",
+      url: activity("ic4ch11int2")
+    }],
+    check: {
+      q: "Which of these is not a function of a root?",
+      choices: ["Absorption of water", "Absorption of minerals", "Synthesis of food", "Storage of food"],
+      answer: 2,
+      why: "Roots do not make the plant's food. They absorb water and minerals, and some roots store food.",
+      retry: {
+        q: "Mangrove grows in",
+        choices: ["clayey soil", "black soil", "alluvial soil", "red soil"],
+        answer: 0,
+        why: "The swampy soil of a mangrove is clayey."
+      }
+    }
+  },
+  {
+    id: "ex-b",
+    kicker: "Page 74",
+    title: "Odd one out",
+    page: "pages-roots/74-exercises.jpg",
+    alt: "Textbook page 74 with Exercise B, choose the odd one out, and an INT code",
+    lines: [
+      "Page 74 is on the board. Question 3 of Exercise A is at the top. The answer is sepal.",
+      "Section B says choose the odd one out.",
+      "Onion, turnip, wheat, coconut tree. Onion, wheat and the coconut tree have fibrous roots. Turnip is a taproot, so turnip is the odd one.",
+      "Ovary, anther, pollen grain, stamen. The anther, the pollen grain and the stamen are male parts. The ovary is a female part, so ovary is the odd one.",
+      "Carrot, sweet potato, banana, beetroot. Carrot, sweet potato and beetroot store food in the root. Banana is the odd one.",
+      "Petal, root, sepal, stamen. Petal, sepal and stamen are parts of a flower. The root is the odd one.",
+      "The QR code beside section B is the odd-one-out activity. Try it beside the page."
+    ],
+    media: [{
+      afterLine: 6,
+      kind: "activity",
+      title: "Activity · odd one out",
+      url: activity("ic4ch11int3")
+    }],
+    check: {
+      q: "In onion, turnip, wheat and coconut tree, the odd one is",
+      choices: ["onion", "turnip", "wheat", "coconut tree"],
+      answer: 1,
+      why: "Turnip has a taproot. Onion, wheat and coconut have fibrous roots.",
+      retry: {
+        q: "In petal, root, sepal and stamen, the odd one is",
+        choices: ["petal", "root", "sepal", "stamen"],
+        answer: 1,
+        why: "Petal, sepal and stamen are parts of a flower. The root is not."
+      }
+    }
+  },
+  {
+    id: "ex-c",
+    kicker: "Page 74",
+    title: "Fill in the blanks",
+    page: "pages-roots/74-exercises.jpg",
+    alt: "Textbook page 74 section C, fill in the blanks, with an INT code",
+    lines: [
+      "Stay on page 74. Section C says fill in the blanks.",
+      "Taproot is the main root that grows downwards, and many small roots arise from it.",
+      "The banyan tree has prop roots.",
+      "The strawberry has a propagative root.",
+      "Mangroves grow in marshy areas.",
+      "The anther contains pollen grains.",
+      "The lower QR code is the fill-in activity. We will open it beside the page."
+    ],
+    media: [{
+      afterLine: 6,
+      kind: "activity",
+      title: "Activity · fill in the blanks",
+      url: activity("ic4ch11int4")
+    }],
+    check: {
+      q: "The strawberry has a",
+      choices: ["prop root", "propagative root", "breathing root", "water-storage root"],
+      answer: 1,
+      why: "Buds grow along the strawberry root and make new plants, so it is a propagative root.",
+      retry: {
+        q: "The anther contains",
+        choices: ["ovules", "pollen grains", "only starch", "soil"],
+        answer: 1,
+        why: "The anther is the upper part of the stamen, and it contains pollen grains."
+      }
+    }
+  },
+  {
+    id: "think",
+    kicker: "Page 74",
+    title: "Questions and thinking cap",
+    page: "pages-roots/74-exercises.jpg",
+    alt: "Textbook page 74 section D and Wear Your Thinking Cap",
+    lines: [
+      "Section D is at the bottom of page 74. These are the points for your notebook.",
+      "A taproot has one thick main root, with smaller roots on it. A fibrous root has many thin roots, looks bushy, and has no main root.",
+      "Three functions of roots: they fix the plant in the soil, they absorb water and minerals, and they hold the soil so it is not washed away.",
+      "Three special roots: a carrot stores food, a pumpkin stores water, and a banyan tree has prop roots for support.",
+      "Breathing roots, as in the mangrove, grow above the water so the plant can take in air. Prop roots, as in the banyan, grow down from the stem or the branches to support the plant.",
+      "For the flower drawing, label the pedicel, sepal, petal, stamen and pistil. On the stamen, label the anther and the filament. On the pistil, label the stigma, the style and the ovary.",
+      "Four uses of flowers are decoration and garlands, perfumes, food such as cauliflower, and gifts.",
+      "Wear Your Thinking Cap. Carrot and radish roots are swollen because they store extra food as starch.",
+      "Grass is planted in gardens because its fibrous roots hold the soil and slow down soil erosion."
+    ],
+    check: {
+      q: "Carrot and radish roots are swollen because they",
+      choices: ["store extra food", "grow above the water", "are petals", "hold the anther"],
+      answer: 0,
+      why: "Carrot and radish are food-storage roots. They store extra food as starch, so the root is swollen.",
+      retry: {
+        q: "Grass is planted in gardens because",
+        choices: ["its fibrous roots hold the soil", "it has a taproot like a mango", "its flowers are used for sherbet", "it stores water like a pumpkin"],
+        answer: 0,
+        why: "Grass has fibrous roots. They hold the soil and slow down soil erosion."
+      }
+    }
+  },
+  {
+    id: "review",
+    kicker: "Chapter review",
+    title: "Review, then the test",
+    page: "pages-roots/73-keywords.jpg",
+    alt: "Textbook wrap-up map of roots, types, and special roots",
+    lines: [
+      "Before the test, look again at the wrap-up map on page 73.",
+      "The root grows below the soil. The shoot grows above the soil. The flower is the reproductive part.",
+      "The two types of roots are the taproot and the fibrous root.",
+      "The special roots are food-storage, water-storage, prop, buttress, propagative and breathing roots.",
+      "A seed produces a new plant by germination. Seeds need air, water and warmth.",
+      "The test has 10 questions from this chapter. The pass mark is 8 out of 10. If the score is lower, we take another test."
+    ]
+  }
+];
+
+const BANK = [
+  { id: "main", topic: "main", q: "The two main parts of a plant are the", choices: ["root and the shoot", "petal and the sepal", "anther and the ovary", "fruit and the seed only"], answer: 0, why: "A plant has two main parts, the root and the shoot." },
+  { id: "below", topic: "below", q: "The root usually grows", choices: ["above the ground", "below the ground", "inside the anther", "on the pedicel"], answer: 1, why: "The root usually grows below the ground, under the soil." },
+  { id: "above", topic: "above", q: "The shoot is the part that grows", choices: ["below the soil", "above the soil", "only inside a seed", "around a fig root"], answer: 1, why: "The shoot grows above the soil. The stem is its main part." },
+  { id: "carrot", topic: "tapex", q: "Which plant has a taproot?", choices: ["wheat", "onion", "carrot", "grass"], answer: 2, why: "Carrot, radish, mango and Hibiscus have taproots." },
+  { id: "wheat", topic: "fibex", q: "Which plant has a fibrous root?", choices: ["mango", "carrot", "radish", "wheat"], answer: 3, why: "Wheat, grass and onion have fibrous roots." },
+  { id: "bushy", topic: "fibdef", q: "A fibrous root", choices: ["has one thick main root", "looks bushy and has no main root", "grows above the water", "stores water in a pumpkin"], answer: 1, why: "Many thin roots arise from the end of the stem. There is no main root." },
+  { id: "thick", topic: "tapdef", q: "A taproot is", choices: ["a thick main root with smaller roots on it", "a bunch of thin roots with no main root", "a root that grows above the water", "the stalk of a flower"], answer: 0, why: "A taproot grows downwards, and many small roots grow from it." },
+  { id: "absorb", topic: "absorb", q: "Roots absorb", choices: ["water and minerals", "pollen and petals", "only sunlight", "rangoli and garlands"], answer: 0, why: "Roots absorb water and minerals from the soil. The plant uses them for making food." },
+  { id: "fix", topic: "fix", q: "Roots help the plant stay", choices: ["fixed to the soil", "inside the flower", "above the water", "in a flower mandi"], answer: 0, why: "One function of roots is to hold the plant in the soil." },
+  { id: "erosion", topic: "erosion", q: "Soil erosion means", choices: ["a seed producing a new plant", "the wearing away of the land surface", "a root storing starch", "a flower changing into a fruit"], answer: 1, why: "The page says soil erosion is the wearing away of the land surface by physical forces." },
+  { id: "hold", topic: "hold", q: "Roots slow down soil erosion because they", choices: ["hold the soil", "make petals", "store pollen", "sell flowers"], answer: 0, why: "Roots hold the soil and stop it being washed away." },
+  { id: "synth", topic: "synth", q: "Which is not a function of a root?", choices: ["Absorption of water", "Absorption of minerals", "Synthesis of food", "Storage of food"], answer: 2, why: "Making food is not a function of the root. Some roots do store food." },
+  { id: "starch", topic: "food", q: "Carrot, beetroot and sweet potato store", choices: ["extra food as starch", "only air", "pollen grains", "sepals"], answer: 0, why: "They are food-storage roots." },
+  { id: "pumpkin", topic: "water", q: "Pumpkin and Asparagus have", choices: ["food-storage roots", "water-storage roots", "breathing roots", "buttress roots"], answer: 1, why: "Their roots store water. They usually grow where there is little rain." },
+  { id: "banyan", topic: "prop", q: "The banyan tree has", choices: ["prop roots", "breathing roots", "only fibrous roots", "petals for support"], answer: 0, why: "Prop roots grow down from the stem or branches and support the banyan." },
+  { id: "fig", topic: "buttress", q: "Buttress roots are found on the", choices: ["fig tree", "onion", "wheat", "cauliflower"], answer: 0, why: "The fig tree has buttress roots. They grow around all sides and do not grow deep." },
+  { id: "straw", topic: "propaga", q: "The strawberry has a", choices: ["propagative root", "breathing root", "water-storage root", "sepal"], answer: 0, why: "Buds along the strawberry root grow into new plants." },
+  { id: "radicle", topic: "radicle", q: "The first root that comes from a plant is the", choices: ["radicle", "pistil", "florist", "pedicel"], answer: 0, why: "The Fact Corner says that first root is called the radicle." },
+  { id: "air", topic: "breath", q: "Breathing roots help the mangrove", choices: ["take in more air", "store starch", "make a rangoli", "hold the anther"], answer: 0, why: "The clayey swamp soil holds little air, so the roots grow above the water." },
+  { id: "clay", topic: "clay", q: "Mangrove grows in", choices: ["clayey soil", "black soil", "alluvial soil", "red soil"], answer: 0, why: "Swampy mangrove soil is clayey." },
+  { id: "stem", topic: "stem", q: "The main part of the shoot is the", choices: ["root", "stem", "ovule", "radicle"], answer: 1, why: "The stem is the main part of the shoot." },
+  { id: "potato", topic: "stemfood", q: "Which stores extra food in the stem?", choices: ["carrot", "radish", "potato", "beetroot"], answer: 2, why: "Potato, ginger and sugar cane store food in the stem." },
+  { id: "onion", topic: "match", q: "In Quick Connect, onion matches", choices: ["taproot", "fibrous root", "prop root", "water-storage root"], answer: 1, why: "Onion has a fibrous root." },
+  { id: "fruit", topic: "fruit", q: "Most flowers change into", choices: ["fruits", "taproots", "clay", "florists"], answer: 0, why: "Most flowers change into fruits, and most fruits contain seeds." },
+  { id: "stamen", topic: "male", q: "The male part of a flower is the", choices: ["pistil", "stamen", "pedicel", "ovary"], answer: 1, why: "The stamen is the male part. It has an anther and a filament." },
+  { id: "pistil", topic: "female", q: "The female part of a flower is the", choices: ["stamen", "pistil", "filament", "sepal"], answer: 1, why: "The pistil, also called the carpel, is the female part." },
+  { id: "sepalq", topic: "sepal", q: "Which is not a female part of a flower?", choices: ["ovary", "sepal", "style", "stigma"], answer: 1, why: "Ovary, style and stigma are parts of the pistil. The sepal protects the bud." },
+  { id: "pollen", topic: "pollen", q: "The anther contains", choices: ["ovules", "pollen grains", "starch only", "soil"], answer: 1, why: "The anther is the upper part of the stamen and contains pollen grains." },
+  { id: "germ", topic: "germ", q: "Seeds need air, water and", choices: ["warmth to germinate", "a florist to germinate", "a garland to germinate", "a mandi to germinate"], answer: 0, why: "Germination needs air, water and warmth. Not all seeds germinate." },
+  { id: "spring", topic: "spring", q: "Most flowers bloom in", choices: ["spring", "only the coldest part of winter", "the root", "the soil"], answer: 0, why: "Spring is the season between winter and summer, and most flowers bloom then." },
+  { id: "florist", topic: "florist", q: "A florist is a person who", choices: ["sells flowers", "is the first root", "is the male part of a flower", "wears away the land"], answer: 0, why: "A florist sells flowers, often bought from a farm or a flower mandi." },
+  { id: "turnip", topic: "odd1", q: "The odd one out in onion, turnip, wheat and coconut tree is", choices: ["onion", "turnip", "wheat", "coconut tree"], answer: 1, why: "Turnip has a taproot. The others have fibrous roots." },
+  { id: "banana", topic: "odd3", q: "The odd one out in carrot, sweet potato, banana and beetroot is", choices: ["carrot", "sweet potato", "banana", "beetroot"], answer: 2, why: "Carrot, sweet potato and beetroot are food-storage roots. Banana is not." },
+  { id: "ovaryodd", topic: "odd2", q: "The odd one out in ovary, anther, pollen grain and stamen is", choices: ["ovary", "anther", "pollen grain", "stamen"], answer: 0, why: "The ovary is a female part. The anther, pollen grain and stamen are male." },
+  { id: "blank", topic: "blank", q: "The main root that grows downwards, with many small roots on it, is the", choices: ["taproot", "fibrous root", "breathing root", "pedicel"], answer: 0, why: "That is the taproot." },
+  { id: "swollen", topic: "swollen", q: "Carrot and radish roots are swollen because they", choices: ["store extra food", "grow above the water", "are sepals", "are florists"], answer: 0, why: "They are food-storage roots and store extra food as starch." },
+  { id: "grass", topic: "grass", q: "Grass is planted in gardens because", choices: ["its fibrous roots hold the soil", "it has prop roots like a banyan", "its stem stores water", "it is a female flower part"], answer: 0, why: "Fibrous roots hold the soil and slow down soil erosion." },
+  { id: "pedicel", topic: "pedicel", q: "The stalk of a flower is the", choices: ["pedicel", "anther", "radicle", "mandi"], answer: 0, why: "The pedicel is the stalk of a flower." },
+  { id: "ovules", topic: "ovules", q: "After fertilisation, ovules become", choices: ["seeds", "prop roots", "florists", "clay"], answer: 0, why: "Pollen reaches the ovary, and after fertilisation the ovules become seeds." },
+  { id: "jasmine", topic: "jasmine", q: "Extracts of jasmine and mogra are used to make", choices: ["perfumes and soaps", "prop roots", "clayey soil", "pollen grains"], answer: 0, why: "The page says jasmine and mogra extracts are used for perfumes and soaps." }
+];
+
+
+const stepsEl = document.getElementById("steps");
+const pageEl = document.getElementById("page");
+const boardKicker = document.getElementById("board-kicker");
+const boardPage = document.getElementById("board-page");
+const boardFace = document.getElementById("board-face");
+const mediaEl = document.getElementById("media");
+const mediaTitle = document.getElementById("media-title");
+const mediaOpen = document.getElementById("media-open");
+const mediaFrame = document.getElementById("media-frame");
+const saidEl = document.getElementById("said");
+const controlsEl = document.getElementById("controls");
+const checkEl = document.getElementById("check");
+const testEl = document.getElementById("test");
+const modeLabel = document.getElementById("mode-label");
+const stepTitle = document.getElementById("step-title");
+const attemptPill = document.getElementById("attempt-pill");
+
+let stepIndex = 0;
+let lineIndex = 0;
+let lineBucket = "lines";
+let speaking = false;
+let paused = false;
+let token = 0;
+let mediaQueue = [];
+let checkState = null;
+let mode = "lesson";
+let paper = [];
+let attempts = loadAttempts();
+let seenIds = attempts.flatMap(a => a.ids || []);
+
+function loadAttempts() {
+  try { return JSON.parse(localStorage.getItem("icare4-ch11-root-attempts") || "[]"); }
+  catch (e) { return []; }
+}
+function saveAttempts() {
+  localStorage.setItem("icare4-ch11-root-attempts", JSON.stringify(attempts));
+  const last = attempts[attempts.length - 1];
+  attemptPill.textContent = last
+    ? "Last score " + last.correct + "/10 · pass mark 80%"
+    : "Pass mark 80%";
+}
+
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderNav() {
+  stepsEl.innerHTML = "";
+  LESSON.forEach((step, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "step" + (i === stepIndex && mode === "lesson" ? " on" : "") + (i < stepIndex ? " done" : "");
+    b.innerHTML = "<small>" + step.kicker + "</small>" + step.title;
+    b.addEventListener("click", () => goStep(i));
+    stepsEl.appendChild(b);
+  });
+  const t = document.createElement("button");
+  t.type = "button";
+  t.className = "step" + (mode === "test" ? " on" : "");
+  t.innerHTML = "<small>Pass mark 80%</small>Chapter test";
+  t.addEventListener("click", () => startTest(false));
+  stepsEl.appendChild(t);
+}
+
+function hideMedia() {
+  mediaEl.classList.add("hidden");
+  boardFace.classList.remove("split");
+  mediaFrame.src = "about:blank";
+}
+
+function showMedia(item) {
+  boardFace.classList.add("split");
+  mediaEl.classList.remove("hidden");
+  mediaTitle.textContent = item.title;
+  mediaOpen.href = item.url;
+  mediaFrame.src = item.url;
+}
+
+function currentLines() {
+  const step = LESSON[stepIndex];
+  if (lineBucket === "after") return step.afterMedia || [];
+  return step.lines;
+}
+
+function showSentence() {
+  const lines = currentLines();
+  const step = LESSON[stepIndex];
+  modeLabel.textContent = "Teacher";
+  stepTitle.textContent = step.title;
+  boardKicker.textContent = "On the board";
+  boardPage.textContent = step.kicker;
+  pageEl.src = step.page;
+  pageEl.alt = step.alt;
+  saidEl.textContent = lines[lineIndex] || "";
+  checkEl.classList.add("hidden");
+  testEl.classList.add("hidden");
+  controlsEl.classList.remove("hidden");
+  renderControls();
+}
+
+function renderControls() {
+  const lines = currentLines();
+  controlsEl.innerHTML = "";
+  const status = document.createElement("div");
+  status.className = "history";
+  status.textContent = "Sentence " + (lineIndex + 1) + " of " + lines.length + (speaking ? " · speaking" : paused ? " · paused" : "");
+  controlsEl.appendChild(status);
+  const row = document.createElement("div");
+  row.className = "row";
+  row.appendChild(button(paused || !speaking ? "Speak" : "Pause", "primary", () => {
+    if (speaking && !paused) {
+      paused = true;
+      window.speechSynthesis && speechSynthesis.cancel();
+      speaking = false;
+      renderControls();
+    } else {
+      paused = false;
+      speakCurrent();
+    }
+  }));
+  row.appendChild(button("Again", "", () => { paused = false; speakCurrent(); }));
+  row.appendChild(button("Next sentence", "", () => nextSentence()));
+  controlsEl.appendChild(row);
+}
+
+function button(label, cls, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn" + (cls ? " " + cls : "");
+  b.textContent = label;
+  b.addEventListener("click", fn);
+  return b;
+}
+
+function pickVoice() {
+  const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  const indian = v => /en[-_]IN/i.test(v.lang || "") || /india|indian|heera|neerja|swara|ravi|aditi|veena/i.test(v.name || "");
+  const list = voices.filter(indian);
+  return list.find(v => /female|heera|neerja|swara|aditi|veena/i.test(v.name || ""))
+    || list[0]
+    || null;
+}
+
+function speak(text) {
+  const my = ++token;
+  if (!window.speechSynthesis) return Promise.resolve(my);
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve(my);
+    };
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.8;
+    u.lang = "en-IN";
+    const voice = pickVoice();
+    if (voice) u.voice = voice;
+    u.onend = finish;
+    u.onerror = finish;
+    speechSynthesis.resume();
+    speechSynthesis.speak(u);
+    setTimeout(finish, Math.min(60000, 2500 + text.length * 115));
+  });
+}
+
+async function speakCurrent() {
+  if (mode !== "lesson") return;
+  const lines = currentLines();
+  if (!lines[lineIndex]) return;
+  speaking = true;
+  paused = false;
+  showSentence();
+  const my = await speak(lines[lineIndex]);
+  speaking = false;
+  if (my !== token || paused || mode !== "lesson") return;
+  const step = LESSON[stepIndex];
+  if (lineBucket === "lines" && step.media) {
+    const due = step.media.filter(m => m.afterLine === lineIndex);
+    if (due.length) {
+      mediaQueue = due.slice();
+      openNextMedia();
+      return;
+    }
+  }
+  lineIndex += 1;
+  if (lineIndex >= lines.length) {
+    finishLines();
+    return;
+  }
+  speakCurrent();
+}
+
+function finishLines() {
+  const step = LESSON[stepIndex];
+  if (lineBucket === "lines" && step.afterMedia && !(step.media && step.media.length)) {
+    lineBucket = "after";
+    lineIndex = 0;
+    speakCurrent();
+    return;
+  }
+  if (step.check) {
+    openCheck(step.check, false);
+    return;
+  }
+  if (stepIndex === LESSON.length - 1) {
+    startTest(true);
+    return;
+  }
+  saidEl.textContent = "That part is complete. We move to the next page.";
+  controlsEl.innerHTML = "";
+  controlsEl.appendChild(button("Next page", "primary", () => goStep(stepIndex + 1)));
+}
+
+function openNextMedia() {
+  const item = mediaQueue.shift();
+  if (!item) {
+    const step = LESSON[stepIndex];
+    if (step.afterMedia) {
+      lineBucket = "after";
+      lineIndex = 0;
+      speakCurrent();
+      return;
+    }
+    lineIndex += 1;
+    const lines = currentLines();
+    if (lineIndex >= lines.length) finishLines();
+    else speakCurrent();
+    return;
+  }
+  token++;
+  speaking = false;
+  window.speechSynthesis && speechSynthesis.cancel();
+  showMedia(item);
+  saidEl.textContent = item.kind === "video"
+    ? "The video from the QR code is playing on the board, next to the page. Watch it, then we continue."
+    : "The book's activity is open on the board, next to the page. Try it, then we continue.";
+  controlsEl.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "row";
+  row.appendChild(button(mediaQueue.length ? "Next activity" : "Continue the lesson", "primary", () => {
+    if (!mediaQueue.length) hideMedia();
+    openNextMedia();
+  }));
+  controlsEl.appendChild(row);
+  speak(saidEl.textContent);
+}
+
+function nextSentence() {
+  token++;
+  speaking = false;
+  paused = false;
+  window.speechSynthesis && speechSynthesis.cancel();
+  const step = LESSON[stepIndex];
+  if (lineBucket === "lines" && step.media) {
+    const due = step.media.filter(m => m.afterLine === lineIndex);
+    if (due.length) {
+      mediaQueue = due.slice();
+      openNextMedia();
+      return;
+    }
+  }
+  lineIndex += 1;
+  const lines = currentLines();
+  if (lineIndex >= lines.length) finishLines();
+  else speakCurrent();
+}
+
+function openCheck(check, isRetry) {
+  token++;
+  window.speechSynthesis && speechSynthesis.cancel();
+  speaking = false;
+  checkState = { check, isRetry, misses: 0 };
+  controlsEl.classList.add("hidden");
+  checkEl.classList.remove("hidden");
+  modeLabel.textContent = "Check";
+  saidEl.textContent = "Answer this before we turn the page.";
+  drawCheck();
+  speak(check.q);
+}
+
+function drawCheck() {
+  const { check } = checkState;
+  checkEl.innerHTML = "<h3>Check</h3>";
+  const q = document.createElement("p");
+  q.style.marginTop = "0";
+  q.textContent = check.q;
+  checkEl.appendChild(q);
+  const box = document.createElement("div");
+  box.className = "choices";
+  check.choices.forEach((choice, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = choice;
+    b.addEventListener("click", () => answerCheck(i, b, box));
+    box.appendChild(b);
+  });
+  checkEl.appendChild(box);
+}
+
+function answerCheck(i, buttonEl, box) {
+  const state = checkState;
+  if (i === state.check.answer) {
+    buttonEl.classList.add("good");
+    const note = document.createElement("div");
+    note.className = "note good";
+    note.textContent = "Yes. " + state.check.why;
+    checkEl.appendChild(note);
+    [...box.children].forEach(el => el.disabled = true);
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginTop = "10px";
+    const last = stepIndex === LESSON.length - 1;
+    row.appendChild(button(last ? "Start the test" : "Next page", "primary", () => {
+      checkEl.classList.add("hidden");
+      controlsEl.classList.remove("hidden");
+      if (last) startTest(true);
+      else goStep(stepIndex + 1);
+    }));
+    checkEl.appendChild(row);
+    speak("Yes. " + state.check.why);
+    return;
+  }
+  state.misses += 1;
+  buttonEl.classList.add("bad");
+  let note = checkEl.querySelector(".note");
+  if (!note) {
+    note = document.createElement("div");
+    checkEl.appendChild(note);
+  }
+  note.className = "note bad";
+  note.textContent = state.check.why;
+  speak(state.check.why);
+  if (state.misses >= 2 && state.check.retry && !state.isRetry) {
+    const again = document.createElement("div");
+    again.className = "row";
+    again.style.marginTop = "10px";
+    again.appendChild(button("Try a second question", "primary", () => openCheck(state.check.retry, true)));
+    checkEl.appendChild(again);
+  }
+}
+
+function goStep(i) {
+  token++;
+  window.speechSynthesis && speechSynthesis.cancel();
+  mode = "lesson";
+  stepIndex = i;
+  lineIndex = 0;
+  lineBucket = "lines";
+  mediaQueue = [];
+  paused = false;
+  hideMedia();
+  checkEl.classList.add("hidden");
+  testEl.classList.add("hidden");
+  controlsEl.classList.remove("hidden");
+  renderNav();
+  showSentence();
+  speakCurrent();
+}
+
+function makePaper() {
+  const fresh = BANK.filter(q => !seenIds.includes(q.id));
+  let pool = fresh.length >= 10 ? fresh : BANK.slice();
+  pool = shuffle(pool);
+  const paper = [];
+  const topics = new Set();
+  pool.forEach(q => {
+    if (paper.length >= 10) return;
+    if (topics.has(q.topic)) return;
+    topics.add(q.topic);
+    paper.push(q);
+  });
+  pool.forEach(q => {
+    if (paper.length >= 10) return;
+    if (!paper.includes(q)) paper.push(q);
+  });
+  return shuffle(paper).slice(0, 10);
+}
+
+function startTest(speakIntro) {
+  token++;
+  window.speechSynthesis && speechSynthesis.cancel();
+  hideMedia();
+  mode = "test";
+  const review = LESSON[LESSON.length - 1];
+  pageEl.src = review.page;
+  pageEl.alt = review.alt;
+  boardKicker.textContent = "On the board";
+  boardPage.textContent = "Chapter review";
+  modeLabel.textContent = "Test";
+  stepTitle.textContent = "Ten questions · pass mark 80%";
+  saidEl.textContent = "The chapter review stays on the board. Answer all ten questions, then I will mark them. You need 8 correct answers.";
+  controlsEl.classList.add("hidden");
+  checkEl.classList.add("hidden");
+  testEl.classList.remove("hidden");
+  paper = makePaper();
+  renderNav();
+  drawPaper(null);
+  if (speakIntro) speak(saidEl.textContent);
+}
+
+function drawPaper(result) {
+  testEl.innerHTML = "";
+  const h = document.createElement("h3");
+  h.textContent = result ? "Result" : "Chapter test";
+  testEl.appendChild(h);
+  if (!result) {
+    const intro = document.createElement("p");
+    intro.textContent = "Attempt " + (attempts.length + 1) + ". Choose one answer for each question.";
+    testEl.appendChild(intro);
+  } else {
+    const score = document.createElement("p");
+    score.className = "scoreline";
+    score.textContent = result.correct + " / 10 · " + result.percent + "%";
+    testEl.appendChild(score);
+    const verdict = document.createElement("div");
+    verdict.className = "note " + (result.passed ? "good" : "bad");
+    verdict.textContent = result.passed
+      ? "Passed. The mark is at least 80%. This chapter test is complete."
+      : "Not yet. The pass mark is 80%, so 8 out of 10. Read the corrections, then take a new test.";
+    testEl.appendChild(verdict);
+  }
+  if (attempts.length) {
+    const hist = document.createElement("div");
+    hist.className = "history";
+    attempts.forEach((a, n) => {
+      const d = document.createElement("div");
+      d.textContent = "Attempt " + (n + 1) + ": " + a.correct + "/10 (" + a.percent + "%) " + (a.passed ? "passed" : "below the pass mark");
+      hist.appendChild(d);
+    });
+    testEl.appendChild(hist);
+  }
+  paper.forEach((q, index) => {
+    const block = document.createElement("div");
+    block.className = "q";
+    const p = document.createElement("p");
+    p.textContent = (index + 1) + ". " + q.q;
+    block.appendChild(p);
+    q.choices.forEach((choice, ci) => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = q.id;
+      input.value = String(ci);
+      if (result) input.disabled = true;
+      if (result && result.picks[q.id] === ci) input.checked = true;
+      label.appendChild(input);
+      const span = document.createElement("span");
+      span.textContent = choice;
+      if (result && ci === q.answer) span.style.fontWeight = "680";
+      label.appendChild(span);
+      block.appendChild(label);
+    });
+    if (result && result.picks[q.id] !== q.answer) {
+      const why = document.createElement("div");
+      why.className = "note bad";
+      const chosen = result.picks[q.id];
+      why.textContent = (chosen == null ? "No answer was chosen. " : "The chosen answer was not right. ") + q.why;
+      block.appendChild(why);
+    } else if (result) {
+      const why = document.createElement("div");
+      why.className = "note good";
+      why.textContent = "Correct. " + q.why;
+      block.appendChild(why);
+    }
+    testEl.appendChild(block);
+  });
+  const row = document.createElement("div");
+  row.className = "row";
+  if (!result) {
+    row.appendChild(button("Mark the test", "primary", gradePaper));
+    row.appendChild(button("Read question 1 aloud", "", () => speak("Question 1. " + paper[0].q)));
+  } else if (!result.passed) {
+    row.appendChild(button("Take the next test", "primary", () => startTest(true)));
+  } else {
+    row.appendChild(button("Hear the result", "", () => speak("You passed with " + result.correct + " out of 10. That is " + result.percent + " percent.")));
+  }
+  testEl.appendChild(row);
+}
+
+function gradePaper() {
+  const picks = {};
+  let correct = 0;
+  paper.forEach(q => {
+    const selected = testEl.querySelector("input[name='" + q.id + "']:checked");
+    const value = selected ? Number(selected.value) : null;
+    picks[q.id] = value;
+    if (value === q.answer) correct += 1;
+  });
+  const percent = Math.round((correct / paper.length) * 100);
+  const result = { correct, percent, passed: percent >= 80, picks, ids: paper.map(q => q.id) };
+  attempts.push({ correct, percent, passed: result.passed, ids: result.ids });
+  seenIds = seenIds.concat(result.ids);
+  saveAttempts();
+  drawPaper(result);
+  const verdict = result.passed
+    ? "You scored " + correct + " out of 10, which is " + percent + " percent. You have passed."
+    : "You scored " + correct + " out of 10, which is " + percent + " percent. The pass mark is 80 percent. We will take another test.";
+  saidEl.textContent = verdict;
+  speak(verdict);
+}
+
+document.getElementById("start-btn").addEventListener("click", () => {
+  document.getElementById("gate").classList.add("hidden");
+  saveAttempts();
+  renderNav();
+  goStep(0);
+});
+
+if (window.speechSynthesis) {
+  speechSynthesis.onvoiceschanged = () => pickVoice();
+  speechSynthesis.getVoices();
+}
+saveAttempts();
+renderNav();
+</script>
+</body>
+</html>
