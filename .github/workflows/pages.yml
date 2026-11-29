@@ -26,10 +26,10 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site/mathTeacher _site/scienceTeacher
-          cp index.html fractions.html time.html root-and-shoot.html README.md .nojekyll _site/
+          cp index.html fractions.html time.html root-and-shoot.html plants.html README.md .nojekyll _site/
           cp mathTeacher/index.html _site/mathTeacher/
           cp scienceTeacher/index.html _site/scienceTeacher/
-          cp -r boards boards-time pages-roots _site/
+          cp -r boards boards-time pages-roots pages-plants _site/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 12 · Taking Care of Plants</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Source+Sans+3:wght@400;560;680&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #241c14;
+    --ink-soft: #5c5146;
+    --paper: #f6f1e7;
+    --board: #efe4d2;
+    --frame: #6e5132;
+    --room: #1e1914;
+    --rail: #2a241c;
+    --line: #e2d5c3;
+    --accent: #9c4221;
+    --accent-ink: #fff8f3;
+    --good: #1f6b43;
+    --good-bg: #e5f3ea;
+    --bad: #8d3428;
+    --bad-bg: #f8e8e4;
+    --mark: #c9842a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--room);
+    height: 100%;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .room {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr) 380px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  header.top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    color: #f3eadf;
+    border-bottom: 1px solid #3a3128;
+  }
+  header.top h1 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 20px;
+    font-weight: 640;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  header.top p { margin: 0; color: #cbbba8; font-size: 14px; }
+  .grow { flex: 1; }
+  .mark-pill {
+    border: 1px solid #6b5340;
+    color: #f0d7b4;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+  nav.steps {
+    background: var(--rail);
+    color: #efe6da;
+    overflow: auto;
+    padding: 10px;
+    border-right: 1px solid #3a3128;
+  }
+  nav.steps button.step {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: #e7dccf;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 4px;
+  }
+  nav.steps button.step small {
+    display: block;
+    color: #b5a594;
+    font-size: 12px;
+  }
+  nav.steps button.step.on {
+    background: #3d3228;
+    color: white;
+  }
+  nav.steps button.step.done small { color: #d7b48a; }
+  .stage {
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+    display: flex;
+  }
+  .board {
+    flex: 1;
+    min-width: 0;
+    background: var(--frame);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .board-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: #f3e6d4;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .board-face {
+    flex: 1;
+    min-height: 0;
+    background: var(--board);
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: 1fr;
+    overflow: hidden;
+  }
+  .board-face.split { grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr); }
+  .page-wrap, .media-wrap {
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    background: #e7dccb;
+  }
+  .page-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #e7dccb;
+  }
+  .media-wrap {
+    display: flex;
+    flex-direction: column;
+    background: #16130f;
+    border-left: 3px solid var(--frame);
+  }
+  .media-wrap header {
+    color: #f6efe4;
+    padding: 8px 10px;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+  }
+  .media-wrap header a { color: #f0d7b4; }
+  .media-wrap iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: black;
+    min-height: 220px;
+  }
+  aside.teacher {
+    background: var(--paper);
+    border-left: 1px solid #3a3128;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .teacher-head {
+    padding: 14px 16px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .teacher-head span {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 680;
+  }
+  .teacher-head strong {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 22px;
+    font-weight: 640;
+  }
+  .said {
+    margin: 14px 16px;
+    font-family: Fraunces, Georgia, serif;
+    font-size: 22px;
+    line-height: 1.35;
+    font-weight: 520;
+  }
+  .controls, .check, .test {
+    margin: 0 16px 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.btn {
+    background: white;
+    border: 1px solid #d9cbb8;
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--ink);
+  }
+  button.btn.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  button.btn:disabled { opacity: 0.45; cursor: default; }
+  .check h3, .test h3 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 18px;
+    margin: 0 0 8px;
+  }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choices button {
+    text-align: left;
+    background: white;
+    border: 1px solid #d9cbb8;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .choices button.good { background: var(--good-bg); border-color: var(--good); }
+  .choices button.bad { background: var(--bad-bg); border-color: var(--bad); }
+  .note {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: white;
+    border: 1px solid var(--line);
+    line-height: 1.4;
+  }
+  .note.good { background: var(--good-bg); border-color: #b7dcc6; }
+  .note.bad { background: var(--bad-bg); border-color: #efc7c0; }
+  .test .q {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .test .q p { margin: 0 0 8px; font-weight: 680; }
+  .test label {
+    display: flex;
+    gap: 8px;
+    padding: 4px 0;
+    align-items: flex-start;
+  }
+  .scoreline {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 28px;
+    margin: 0 0 6px;
+  }
+  .history { font-size: 14px; color: var(--ink-soft); margin: 8px 0; }
+  .history div { padding: 2px 0; }
+  .gate {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 16, 12, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 5;
+  }
+  .gate article {
+    background: var(--paper);
+    max-width: 520px;
+    border-radius: 16px;
+    padding: 28px 28px 22px;
+  }
+  .gate h2 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 32px;
+    margin: 0 0 8px;
+  }
+  .gate p { margin: 0 0 10px; line-height: 1.45; color: var(--ink-soft); }
+  .hidden { display: none !important; }
+  @media (max-width: 980px) {
+    .room {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto minmax(320px, 52vh) auto;
+      height: auto;
+      min-height: 100%;
+    }
+    nav.steps { display: flex; gap: 6px; overflow: auto; border-right: 0; }
+    nav.steps button.step { width: auto; min-width: 160px; }
+    .board-face.split { grid-template-columns: 1fr; }
+    .media-wrap { border-left: 0; border-top: 3px solid var(--frame); min-height: 280px; }
+    aside.teacher { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="room">
+  <header class="top">
+    <div>
+      <h1>Chapter 12 · Taking Care of Plants</h1>
+      <p>The board shows the textbook page. The book video plays beside it.</p>
+    </div>
+    <div class="grow"></div>
+    <a href="scienceTeacher/" style="color:#f0d7b4;text-decoration:none">scienceTeacher</a>
+    <div class="mark-pill" id="attempt-pill">Pass mark 80%</div>
+  </header>
+  <nav class="steps" id="steps"></nav>
+  <main class="stage">
+    <section class="board" aria-label="Classroom board">
+      <div class="board-label">
+        <span id="board-kicker">Board</span>
+        <span id="board-page"></span>
+      </div>
+      <div class="board-face" id="board-face">
+        <div class="page-wrap">
+          <img id="page" alt="Lesson board">
+        </div>
+        <div class="media-wrap hidden" id="media">
+          <header>
+            <span id="media-title">Video</span>
+            <a id="media-open" href="#" target="_blank" rel="noopener">Open in a new tab</a>
+          </header>
+          <iframe id="media-frame" title="Textbook video or activity" allow="autoplay; fullscreen" allowfullscreen></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+  <aside class="teacher" aria-label="Teacher">
+    <div class="teacher-head">
+      <span id="mode-label">Teacher</span>
+      <strong id="step-title">Taking Care of Plants</strong>
+    </div>
+    <div class="said" id="said"></div>
+    <div class="controls" id="controls"></div>
+    <div class="check hidden" id="check"></div>
+    <div class="test hidden" id="test"></div>
+  </aside>
+</div>
+<div class="gate" id="gate">
+  <article>
+    <h2>Class is ready.</h2>
+    <p>I will teach Chapter 12, Taking Care of Plants, from the pages in your photographs. The board shows that page while I explain it. When the book has an activity QR code, it opens beside the page.</p>
+    <p>I will stop for a short question after each idea. At the end there is a test. The pass mark is 8 out of 10, which is 80%. A lower score means a new test, until the mark is high enough.</p>
+    <p>Turn the sound on. I speak in a woman's voice, at 80 percent of normal speed.</p>
+    <button class="btn primary" id="start-btn" type="button">Start the lesson</button>
+  </article>
+</div>
+<script>
+const PLAYER = "https://qrassets.s3.ap-south-1.amazonaws.com/videoplayertemplate/index.html?videofile=";
+const ASSET = "https://qrassets.s3.ap-south-1.amazonaws.com/ICare2023/ICare4/Chapter12/";
+function video(id) {
+  return PLAYER + ASSET + id + "/master.m3u8";
+}
+function activity(id) {
+  return ASSET + id + "/index.html";
+}
+
+const LESSON = [
+  {
+    id: "open",
+    kicker: "Page 76",
+    title: "Opening the chapter",
+    page: "pages-plants/76-open.jpg",
+    alt: "Textbook page 76, Chapter 12 Taking Care of Plants, with the warm-up photographs",
+    lines: [
+      "Good afternoon. Open Chapter 12, Taking Care of Plants. The board is page 76 from your book.",
+      "The warm-up asks you to identify the plants in the three photographs.",
+      "The first plant is a coconut tree. It grows in coastal places, near the sea. The note on the page says coconut, coastal.",
+      "The second plant is a cactus. It grows in the desert. The note says cactus, desert.",
+      "The third plant is a lotus. It grows in water, so it is an aquatic plant. The note says lotus, aquatic.",
+      "We will learn how we use plants, how we look after them, and which plants are wild, domestic, or medicinal. At the end there is a test. You need 8 out of 10 to pass."
+    ]
+  },
+  {
+    id: "around",
+    kicker: "Page 76",
+    title: "Plants around us",
+    page: "pages-plants/76-open.jpg",
+    alt: "Textbook page 76 showing fodder, timber, and cotton fibre",
+    lines: [
+      "Stay on page 76. The heading is Plants around us.",
+      "Plants are important to us. We get food, fodder, shade, fuel, timber, fibre, and medicines from plants.",
+      "Look at the three photographs. Fodder is food for animals. Timber is wood from tree trunks. Cotton fibre comes from the cotton plant.",
+      "Plants provide a home to many animals. Birds, squirrels, monkeys, and insects live on trees.",
+      "Plants also help in purifying the air. They give us fresh air."
+    ],
+    check: {
+      q: "Which of these do we get from plants?",
+      choices: ["Food, timber, and medicines", "Only plastic", "Only metal", "Only glass"],
+      answer: 0,
+      why: "The page says we get food, fodder, shade, fuel, timber, fibre, and medicines from plants.",
+      retry: {
+        q: "The middle photograph on this page is labelled",
+        choices: ["Fodder", "Timber", "Cotton fibre", "Cactus"],
+        answer: 1,
+        why: "The three labels are fodder, timber, and cotton fibre. The middle pile of logs is timber."
+      }
+    }
+  },
+  {
+    id: "groups",
+    kicker: "Page 77",
+    title: "How plants are grouped",
+    page: "pages-plants/77-care.jpg",
+    alt: "Textbook page that groups plants by shape and size, and as wild or domestic",
+    lines: [
+      "Turn the page. The first lines say how plants are grouped.",
+      "Based on shape and size, plants are trees, shrubs, herbs, climbers, and creepers.",
+      "A tree is tall and woody, with a trunk. A shrub is smaller and bushy. A herb is soft and small. A climber grows up a support. A creeper grows along the ground.",
+      "Depending on where they grow, plants can be wild or domestic.",
+      "Some plants have seeds. Others do not have seeds."
+    ],
+    check: {
+      q: "The book groups plants by shape and size as",
+      choices: ["trees, shrubs, herbs, climbers, and creepers", "only roots and shoots", "only flowers and fruits", "only weeds"],
+      answer: 0,
+      why: "The page lists trees, shrubs, herbs, climbers, and creepers.",
+      retry: {
+        q: "Plants can also be grouped as",
+        choices: ["wild or domestic", "only timber or fodder", "only coastal or desert", "only true or false"],
+        answer: 0,
+        why: "The page says plants can be wild or domestic, depending on where they grow."
+      }
+    }
+  },
+  {
+    id: "care",
+    kicker: "Page 77",
+    title: "Taking care of plants and trees",
+    page: "pages-plants/77-care.jpg",
+    alt: "Textbook page on caring for plants, with a photograph of planting a sapling",
+    lines: [
+      "The heading is Taking care of plants and trees. The photograph shows someone planting a sapling.",
+      "Plants along the roadside are looked after by government bodies and agencies. They also look after plants in parks and open spaces.",
+      "They protect plants by fencing or caging, so animals do not graze on them.",
+      "In many cities, vertical gardens are made on pillars and walls of flyovers. The plants are watered from government water tankers. The page asks you to paste a picture of a vertical garden in your notebook.",
+      "In residential colonies, resident welfare associations look after the neighbourhood parks. RWA stands for Resident Welfare Association.",
+      "Forests protected by the forest department are called forest reserves.",
+      "The forest department controls the cutting of trees. It finds places where reforestation can be done. It makes national parks, forest reserves, and sanctuaries to save endangered plants. It also protects plants from diseases."
+    ],
+    check: {
+      q: "RWA stands for",
+      choices: ["Resident Welfare Association", "Resident Welfare Department", "Roadside Water Agency", "Reserve Wood Area"],
+      answer: 0,
+      why: "The page says resident welfare associations, or RWAs, look after neighbourhood parks.",
+      retry: {
+        q: "Forests protected by the forest department are called",
+        choices: ["forest reserves", "vertical gardens", "weeds", "ornamental plants"],
+        answer: 0,
+        why: "The page says forests protected by the forest department are called forest reserves."
+      }
+    }
+  },
+  {
+    id: "trees",
+    kicker: "Common trees",
+    title: "Some common trees",
+    page: "pages-plants/78-trees.jpg",
+    alt: "Textbook page with photographs of the banyan, Indian mahogany, babool, neem, and amla",
+    lines: [
+      "This page is Some common trees. There are five photographs.",
+      "The banyan tree is the National Tree of India. It has a massive trunk and aerial prop roots. Those roots are in the air, then they reach the ground and anchor the plant. They support the huge canopy. The canopy is the roof of branches and leaves at the top.",
+      "The Fact Corner says the largest banyan tree in the world is in India, inside the Acharya Jagadish Chandra Bose Botanical Garden.",
+      "Indian mahogany is famous for its durable wood and beautiful colour tones. The trunk is used to make musical instruments and furniture.",
+      "The babool tree is a medicinal tree. It grows in the sandy and dry parts of India. It is commonly used as a datum for cleaning teeth.",
+      "The neem tree has medicinal value. Parts of the tree are used in shampoos, soaps, and creams. Neem is also used as a pesticide.",
+      "Amla is also called the Indian gooseberry. Its fruit is an excellent source of vitamin C. It can be eaten raw or cooked, with salt, oil, and spices. It is used for murabbas, chutneys, inks, shampoos, and oils."
+    ],
+    check: {
+      q: "Which tree has aerial prop roots?",
+      choices: ["Neem tree", "Banyan tree", "Gulmohar tree", "Curry tree"],
+      answer: 1,
+      why: "The banyan has aerial prop roots that support its huge canopy. It is also the National Tree of India.",
+      retry: {
+        q: "The wood famous for its colour tones is the",
+        choices: ["coconut tree", "Indian mahogany", "lotus", "congress grass"],
+        answer: 1,
+        why: "Indian mahogany has durable wood and beautiful colour tones. It is used for instruments and furniture."
+      }
+    }
+  },
+  {
+    id: "quick",
+    kicker: "Page 79",
+    title: "Quick Connect",
+    page: "pages-plants/79-wild.jpg",
+    alt: "Textbook page 79 Quick Connect true or false box and the INT code",
+    lines: [
+      "Page 79 starts with Quick Connect. Write T for true or F for false.",
+      "Plants provide us food, timber, and medicine. That is true.",
+      "The babool tree is the National Tree of India. That is false. The banyan is the National Tree of India.",
+      "Neem is a common neighbourhood plant at many places. That is true.",
+      "The page has an interactive QR code labelled INT. It is the same true or false activity. We will open it beside the page."
+    ],
+    media: [{
+      afterLine: 4,
+      kind: "activity",
+      title: "Activity · true or false",
+      url: activity("ic4ch12int1")
+    }],
+    check: {
+      q: "The National Tree of India is the",
+      choices: ["babool", "banyan", "neem", "amla"],
+      answer: 1,
+      why: "The banyan is the National Tree of India. The babool is a medicinal tree, not the national tree.",
+      retry: {
+        q: "Plants provide us food, timber, and medicine.",
+        choices: ["True", "False"],
+        answer: 0,
+        why: "The Quick Connect statement is true. We get food, timber, and medicine from plants."
+      }
+    }
+  },
+  {
+    id: "wild",
+    kicker: "Page 79",
+    title: "Wild plants and weeds",
+    page: "pages-plants/79-wild.jpg",
+    alt: "Textbook page 79 on wild plants and common weeds, with a photograph of congress grass",
+    lines: [
+      "Stay on page 79. Wild plants are not planted by humans. They grow on their own.",
+      "Many wild plants are called weeds. Weeds are unwanted wild plants that grow with crops and compete for light, nutrients, and space.",
+      "Wild plants still have important work. In forests they are a source of food for wild animals.",
+      "Amaranthus, also called chulai, is common in parts of India with heavy rainfall. It is a threat to cotton and soybean crops.",
+      "Congress grass grows in wastelands, lawns, fields, roadsides, railway tracks, and residential plots. The photograph is labelled Congress grass. It can cause asthma and skin allergies.",
+      "Water hyacinth is an aquatic weed. It has many thick, waxy, glossy leaves. It grows fast and can form a carpet on the water. It can clog dams, interfere with the water supply, and affect swimming and boating.",
+      "The Activity Corner asks you to walk in your neighbourhood and list some common trees and plants in your notebook."
+    ],
+    check: {
+      q: "Which plant is an aquatic weed?",
+      choices: ["Amaranthus", "Congress grass", "Water hyacinth", "Neem"],
+      answer: 2,
+      why: "Water hyacinth grows on water. It can cover the surface and clog dams.",
+      retry: {
+        q: "Wild plants are plants that",
+        choices: ["are planted in gardens", "grow on their own", "are only used as furniture", "live only in deserts"],
+        answer: 1,
+        why: "Wild plants are not planted by humans. They grow on their own."
+      }
+    }
+  },
+  {
+    id: "medicine",
+    kicker: "Page 80",
+    title: "Plants with medicinal properties",
+    page: "pages-plants/80-medicine.jpg",
+    alt: "Textbook page 80 listing medicinal plants and a photograph of Plumeria blossoms",
+    lines: [
+      "Page 80 is Plants with medicinal properties. Some plants have medicinal value.",
+      "Gorakhmundi is used to treat cough, fever, and skin diseases.",
+      "Bhringaraj is good for curing skin infections and toothaches.",
+      "Kantakari is used to treat cold, cough, and asthma.",
+      "Guggul leaves are used to prevent and cure joint pain, heart diseases, and paralysis.",
+      "Triphala helps in better digestion. It is an ayurvedic rasayana, or tonic, made from Amalaki, Bibhitaki, and Haritaki.",
+      "The various parts of keekar, which is the babool, are useful in treating diarrhoea. The leaves and the bark help in stopping bleeding.",
+      "The Fact Corner says the Government of India set up the National Medicinal Plants Board, the NMPB, on 24 November 2000, to promote medicinal plants.",
+      "The photograph is a bunch of Plumeria blossoms, used as ornamental plants."
+    ],
+    check: {
+      q: "Which of these is a tonic for better digestion?",
+      choices: ["Triphala", "Guggul", "Gorakhmundi", "None of these"],
+      answer: 0,
+      why: "Triphala is the ayurvedic tonic for digestion. It is made from Amalaki, Bibhitaki, and Haritaki.",
+      retry: {
+        q: "Guggul leaves are used for",
+        choices: ["joint pain, heart diseases, and paralysis", "only cleaning teeth", "making cotton fibre", "clogging dams"],
+        answer: 0,
+        why: "The page says guggul leaves prevent and cure joint pain, heart diseases, and paralysis."
+      }
+    }
+  },
+  {
+    id: "home",
+    kicker: "Page 80",
+    title: "Domestic plants and forest people",
+    page: "pages-plants/80-medicine.jpg",
+    alt: "Textbook page 80 sections on domestic plants and people living in forests",
+    lines: [
+      "Stay on page 80. Plants and trees grown at homes and gardens for human use are called domestic plants.",
+      "Domestic plants are grown for food, work, clothing, medicines, and many other uses.",
+      "Plants grown for decoration, which add beauty around us, are called ornamental plants. Plumeria is one of them.",
+      "People living in forests as a community are called tribals, or adivasi.",
+      "They depend on forests for many things. They use plant and animal products to get dressed. They do not harm forests or wild plants and animals.",
+      "They know the uses and side effects of these plants."
+    ],
+    check: {
+      q: "Plants grown at homes and gardens for human use are called",
+      choices: ["wild plants", "domestic plants", "weeds", "forest reserves"],
+      answer: 1,
+      why: "Domestic plants are grown by people at homes and gardens.",
+      retry: {
+        q: "People who live in forests as a community are called",
+        choices: ["florists", "adivasi", "RWAs", "weeds"],
+        answer: 1,
+        why: "The page says tribals are a group of people who live in forests. In India they are called adivasi."
+      }
+    }
+  },
+  {
+    id: "keywords",
+    kicker: "Page 81",
+    title: "Keywords and wrap-up",
+    page: "pages-plants/81-keywords.jpg",
+    alt: "Textbook page 81 with keywords and the wrap-up boxes",
+    lines: [
+      "Page 81 starts with the keywords.",
+      "Wild plants are not planted by humans. They grow on their own.",
+      "Domestic plants are plants and trees grown at homes and gardens for human use.",
+      "Ornamental plants are grown for decoration and add beauty to our surroundings.",
+      "The wrap-up sorts the chapter. By shape and size, plants are trees, shrubs, herbs, climbers, and creepers.",
+      "Common neighbourhood trees are banyan, Indian mahogany, babool, neem, amla, coconut, peepal, curry, and pine.",
+      "Wild plants named here are Amaranthus, congress grass, and water hyacinth.",
+      "Plants with medicinal properties named here are bhringaraj, kantakari, and triphala."
+    ],
+    check: {
+      q: "Ornamental plants are grown",
+      choices: ["only as weeds", "for decoration and beauty", "only in forest reserves", "to clog dams"],
+      answer: 1,
+      why: "Ornamental plants are grown for decorative purposes and add beauty around us.",
+      retry: {
+        q: "Which list is the book's list of wild plants?",
+        choices: ["banyan, neem, amla", "Amaranthus, congress grass, water hyacinth", "triphala, guggul, keekar", "fodder, timber, cotton"],
+        answer: 1,
+        why: "The wrap-up names Amaranthus, congress grass, and water hyacinth as wild plants."
+      }
+    }
+  },
+  {
+    id: "ex-a",
+    kicker: "Page 81",
+    title: "Exercise A",
+    page: "pages-plants/81-keywords.jpg",
+    alt: "Textbook page 81 Exercise A, choose the correct options, with the INT code",
+    lines: [
+      "Exercise A says choose the correct options.",
+      "Which tree has aerial prop roots? Neem, gulmohar, and curry do not. The banyan tree does. The answer is the banyan tree.",
+      "Which is a tonic for better digestion? Guggul is for joints and the heart. Gorakhmundi is for cough, fever, and skin. Triphala is the digestion tonic. The answer is triphala.",
+      "The QR code on this page is labelled INT. It is the same two questions. We will open it beside the page."
+    ],
+    media: [{
+      afterLine: 3,
+      kind: "activity",
+      title: "Activity · choose the correct option",
+      url: activity("ic4ch12int2")
+    }],
+    check: {
+      q: "Triphala is used for",
+      choices: ["better digestion", "cleaning teeth", "making timber", "clogging water"],
+      answer: 0,
+      why: "Triphala is an ayurvedic tonic that helps digestion.",
+      retry: {
+        q: "Aerial prop roots belong to the",
+        choices: ["neem tree", "banyan tree", "gulmohar tree", "curry tree"],
+        answer: 1,
+        why: "The banyan tree has aerial prop roots."
+      }
+    }
+  },
+  {
+    id: "ex-b",
+    kicker: "Fill the blanks",
+    title: "Exercise B",
+    page: "pages-plants/82-exercise.jpg",
+    alt: "Textbook page with Exercise B, fill in the blanks, and an INT code",
+    lines: [
+      "The next page is Exercise B, fill in the blanks.",
+      "Plants provide us fresh air.",
+      "Plants can be wild or domestic.",
+      "RWA stands for Resident Welfare Association.",
+      "The wood of the Indian mahogany tree is famous for its colour tones.",
+      "The QR code beside this exercise is the fill-in activity. We will open it beside the page."
+    ],
+    media: [{
+      afterLine: 5,
+      kind: "activity",
+      title: "Activity · fill in the blanks",
+      url: activity("ic4ch12int3")
+    }],
+    check: {
+      q: "The wood famous for its colour tones comes from the",
+      choices: ["babool tree", "Indian mahogany tree", "coconut tree", "lotus"],
+      answer: 1,
+      why: "Indian mahogany is famous for durable wood and beautiful colour tones.",
+      retry: {
+        q: "Plants can be wild or",
+        choices: ["domestic", "timber", "aerial", "aquatic only"],
+        answer: 0,
+        why: "The two groups are wild and domestic."
+      }
+    }
+  },
+  {
+    id: "think",
+    kicker: "Questions",
+    title: "Questions and thinking cap",
+    page: "pages-plants/82-exercise.jpg",
+    alt: "Textbook page with section C, Wear Your Thinking Cap, and the Piplantri note",
+    lines: [
+      "Section C asks you to answer in your notebook. These are the points to use.",
+      "Types of plants by growth habit are trees, shrubs, herbs, climbers, and creepers.",
+      "In towns and cities, government agencies fence roadside plants and parks, make vertical gardens, and water them from tankers. Resident welfare associations look after neighbourhood parks.",
+      "Two neighbourhood trees: the banyan gives shade and is the National Tree of India. The neem gives medicine and is used as a pesticide.",
+      "Wild plants grow on their own. In forests they are food for wild animals. Amaranthus, congress grass, and water hyacinth are examples. Some of them are weeds that compete with crops.",
+      "Wear Your Thinking Cap. Diya's class made bags from old cloth instead of newspaper. Yes, this helps save trees, because paper is made from trees. A cloth bag can be used again, so fewer trees are cut.",
+      "Things to Do says books use a lot of paper. We can share books, borrow them from the library, or donate them. That means fewer new books, and fewer trees cut for paper.",
+      "The villagers of Piplantri in Rajasthan plant 111 trees whenever a girl child is born, and the community looks after those trees. The extra trees give shade, hold the soil, and keep the air fresher, so the surroundings are better."
+    ],
+    check: {
+      q: "Making bags from old cloth instead of newspaper helps save trees because",
+      choices: ["cloth is made from banyan roots", "paper is made from trees", "cloth bags clog dams", "newspapers are ornamental plants"],
+      answer: 1,
+      why: "Paper comes from trees. Using a cloth bag again means less paper is needed.",
+      retry: {
+        q: "In Piplantri, how many trees are planted when a girl child is born?",
+        choices: ["11", "100", "111", "1000"],
+        answer: 2,
+        why: "The page says the villagers plant 111 trees, and the community takes care of them."
+      }
+    }
+  },
+  {
+    id: "review",
+    kicker: "Chapter review",
+    title: "Review, then the test",
+    page: "pages-plants/81-keywords.jpg",
+    alt: "Textbook wrap-up of plant groups, neighbourhood trees, wild plants, and medicinal plants",
+    lines: [
+      "Before the test, look again at the wrap-up on page 81.",
+      "Plants give us food, fodder, shade, fuel, timber, fibre, medicines, and fresh air.",
+      "By shape and size they are trees, shrubs, herbs, climbers, and creepers. They can also be wild or domestic.",
+      "The banyan is the National Tree of India and has aerial prop roots. Indian mahogany has colourful wood. Neem and babool are medicinal. Amla gives vitamin C.",
+      "Wild plants grow on their own. Triphala is the tonic for digestion. Ornamental plants are grown for beauty.",
+      "The test has 10 questions. The pass mark is 8 out of 10. If the score is lower, we take another test."
+    ]
+  }
+];
+
+const BANK = [
+  { id: "coconut", topic: "coast", q: "A coconut tree in the warm-up grows in a", choices: ["coastal place", "desert", "snowfield", "cave"], answer: 0, why: "The warm-up labels the coconut as coastal." },
+  { id: "cactus", topic: "desert", q: "A cactus grows in the", choices: ["sea", "desert", "pond only", "snow"], answer: 1, why: "The warm-up labels the cactus as a desert plant." },
+  { id: "lotus", topic: "water", q: "A lotus is", choices: ["a desert plant", "an aquatic plant", "a timber tree", "a weed in cotton"], answer: 1, why: "The lotus grows in water, so it is aquatic." },
+  { id: "uses", topic: "uses", q: "We get food, timber, and medicines from", choices: ["plants", "only rocks", "only plastic", "only metal"], answer: 0, why: "Plants give us food, fodder, shade, fuel, timber, fibre, and medicines." },
+  { id: "timber", topic: "timber", q: "The pile of logs on page 76 is labelled", choices: ["fodder", "timber", "cotton fibre", "lotus"], answer: 1, why: "The three photographs are fodder, timber, and cotton fibre." },
+  { id: "air", topic: "air", q: "Plants help by", choices: ["purifying the air", "clogging every dam", "cutting down trees", "making plastic"], answer: 0, why: "Plants help in purifying the air and give us fresh air." },
+  { id: "groups", topic: "groups", q: "By shape and size, plants are grouped as", choices: ["trees, shrubs, herbs, climbers, and creepers", "only roots and shoots", "only true and false", "only RWAs"], answer: 0, why: "That is the book's list based on shape and size." },
+  { id: "wilddom", topic: "wilddom", q: "Plants can be wild or", choices: ["domestic", "metallic", "plastic", "aerial only"], answer: 0, why: "The two groups are wild and domestic." },
+  { id: "rwa", topic: "rwa", q: "RWA stands for", choices: ["Resident Welfare Association", "Resident Welfare Department", "Roadside Wood Agency", "Reserve of Wild Amaranthus"], answer: 0, why: "Resident welfare associations look after neighbourhood parks." },
+  { id: "reserve", topic: "reserve", q: "Forests protected by the forest department are called", choices: ["forest reserves", "vertical gardens", "canopies", "datum"], answer: 0, why: "The page names them forest reserves." },
+  { id: "fence", topic: "fence", q: "Roadside plants are fenced so that", choices: ["animals do not graze on them", "they become weeds", "they lose their leaves", "they turn into paper"], answer: 0, why: "Fencing or caging protects plants from animal grazing." },
+  { id: "banyan", topic: "banyan", q: "The National Tree of India is the", choices: ["babool", "banyan", "neem", "amla"], answer: 1, why: "The banyan is the National Tree of India." },
+  { id: "prop", topic: "prop", q: "Which tree has aerial prop roots?", choices: ["Neem", "Banyan", "Gulmohar", "Curry"], answer: 1, why: "Aerial prop roots support the banyan's canopy." },
+  { id: "garden", topic: "garden", q: "The largest banyan tree in the world is in", choices: ["the Acharya Jagadish Chandra Bose Botanical Garden", "Piplantri only", "a desert", "a water tank"], answer: 0, why: "The Fact Corner places it in that garden in India." },
+  { id: "mahogany", topic: "wood", q: "The tree famous for wood with beautiful colour tones is", choices: ["Indian mahogany", "water hyacinth", "congress grass", "lotus"], answer: 0, why: "Indian mahogany wood is used for instruments and furniture." },
+  { id: "babool", topic: "babool", q: "The babool is commonly used as a", choices: ["datum for cleaning teeth", "national tree", "water weed", "paper bag"], answer: 0, why: "Babool is a medicinal tree used as a datum for teeth." },
+  { id: "neem", topic: "neem", q: "Neem is also used as a", choices: ["pesticide", "dam", "water tanker", "library"], answer: 0, why: "Parts of the neem are medicinal, and neem is used as a pesticide." },
+  { id: "amla", topic: "amla", q: "Amla is an excellent source of", choices: ["vitamin C", "cotton fibre", "plastic", "sand"], answer: 0, why: "Amla, the Indian gooseberry, is rich in vitamin C." },
+  { id: "truefood", topic: "true1", q: "Plants provide us food, timber, and medicine.", choices: ["True", "False"], answer: 0, why: "That Quick Connect statement is true." },
+  { id: "falsebabool", topic: "true2", q: "The babool tree is the National Tree of India.", choices: ["True", "False"], answer: 1, why: "It is false. The banyan is the National Tree of India." },
+  { id: "trueneem", topic: "true3", q: "Neem is a common neighbourhood plant at many places.", choices: ["True", "False"], answer: 0, why: "That Quick Connect statement is true." },
+  { id: "weed", topic: "weed", q: "Weeds are unwanted wild plants that", choices: ["compete with crops", "are the national tree", "are planted only in gardens", "make musical instruments"], answer: 0, why: "Weeds compete with crops for light, nutrients, and space." },
+  { id: "hyacinth", topic: "hyacinth", q: "Water hyacinth is", choices: ["an aquatic weed", "a desert cactus", "a timber tree", "an ornamental banyan"], answer: 0, why: "It grows on water and can clog dams." },
+  { id: "congress", topic: "congress", q: "Congress grass can cause", choices: ["asthma and skin allergies", "better digestion", "vitamin C", "cotton fibre"], answer: 0, why: "The page says congress grass can cause asthma and skin allergies." },
+  { id: "triphala", topic: "triphala", q: "Which is a tonic for better digestion?", choices: ["Triphala", "Guggul", "Gorakhmundi", "Congress grass"], answer: 0, why: "Triphala is made from Amalaki, Bibhitaki, and Haritaki." },
+  { id: "guggul", topic: "guggul", q: "Guggul leaves are used for", choices: ["joint pain, heart diseases, and paralysis", "only swimming", "making books", "coastal coconut"], answer: 0, why: "That is the use given on the medicinal plants page." },
+  { id: "gorakh", topic: "gorakh", q: "Gorakhmundi is used to treat", choices: ["cough, fever, and skin diseases", "only furniture", "only dams", "only paper"], answer: 0, why: "That is the use given for gorakhmundi." },
+  { id: "nmpb", topic: "nmpb", q: "The National Medicinal Plants Board was set up in", choices: ["2000", "1900", "2020", "1800"], answer: 0, why: "The Fact Corner says 24 November 2000." },
+  { id: "domestic", topic: "domestic", q: "Plants grown at homes and gardens for human use are", choices: ["domestic plants", "weeds only", "forest reserves", "aerial roots"], answer: 0, why: "Domestic plants are grown by people for food, clothing, medicines, and other uses." },
+  { id: "ornament", topic: "ornament", q: "Ornamental plants are grown", choices: ["for decoration and beauty", "only to clog water", "only as timber", "only in deserts"], answer: 0, why: "They add beauty to our surroundings. Plumeria is an example." },
+  { id: "adivasi", topic: "adivasi", q: "People who live in forests as a community are called", choices: ["adivasi", "florists", "canopy", "datum"], answer: 0, why: "The page says tribals who live in forests are called adivasi in India." },
+  { id: "cloth", topic: "cloth", q: "Cloth bags instead of newspaper bags help save trees because", choices: ["paper is made from trees", "cloth grows on a lotus", "newspapers are medicinal", "bags are aerial roots"], answer: 0, why: "Using cloth again means less paper, so fewer trees are cut." },
+  { id: "books", topic: "books", q: "Sharing and borrowing books helps trees because", choices: ["books use paper made from trees", "books are planted as saplings", "libraries cut more trees", "paper comes from water hyacinth"], answer: 0, why: "Fewer new books means less paper and fewer trees cut." },
+  { id: "piplantri", topic: "piplantri", q: "In Piplantri, the number of trees planted for a girl child is", choices: ["111", "11", "50", "1000"], answer: 0, why: "The villagers plant 111 trees and the community looks after them." },
+  { id: "fresh", topic: "fresh", q: "The fill-in answer for what provides us fresh air is", choices: ["Plants", "Stones", "Plastic", "Sand"], answer: 0, why: "Plants purify the air and provide fresh air." }
+];
+
+const stepsEl = document.getElementById("steps");
+const pageEl = document.getElementById("page");
+const boardKicker = document.getElementById("board-kicker");
+const boardPage = document.getElementById("board-page");
+const boardFace = document.getElementById("board-face");
+const mediaEl = document.getElementById("media");
+const mediaTitle = document.getElementById("media-title");
+const mediaOpen = document.getElementById("media-open");
+const mediaFrame = document.getElementById("media-frame");
+const saidEl = document.getElementById("said");
+const controlsEl = document.getElementById("controls");
+const checkEl = document.getElementById("check");
+const testEl = document.getElementById("test");
+const modeLabel = document.getElementById("mode-label");
+const stepTitle = document.getElementById("step-title");
+const attemptPill = document.getElementById("attempt-pill");
+
+let stepIndex = 0;
+let lineIndex = 0;
+let lineBucket = "lines";
+let speaking = false;
+let paused = false;
+let token = 0;
+let mediaQueue = [];
+let checkState = null;
+let mode = "lesson";
+let paper = [];
+let attempts = loadAttempts();
+let seenIds = attempts.flatMap(a => a.ids || []);
+
+function loadAttempts() {
+  try { return JSON.parse(localStorage.getItem("icare4-ch12-plants-attempts") || "[]"); }
+  catch (e) { return []; }
+}
+function saveAttempts() {
+  localStorage.setItem("icare4-ch12-plants-attempts", JSON.stringify(attempts));
+  const last = attempts[attempts.length - 1];
+  attemptPill.textContent = last
+    ? "Last score " + last.correct + "/10 · pass mark 80%"
+    : "Pass mark 80%";
+}
+
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderNav() {
+  stepsEl.innerHTML = "";
+  LESSON.forEach((step, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "step" + (i === stepIndex && mode === "lesson" ? " on" : "") + (i < stepIndex ? " done" : "");
+    b.innerHTML = "<small>" + step.kicker + "</small>" + step.title;
+    b.addEventListener("click", () => goStep(i));
+    stepsEl.appendChild(b);
+  });
+  const t = document.createElement("button");
+  t.type = "button";
+  t.className = "step" + (mode === "test" ? " on" : "");
+  t.innerHTML = "<small>Pass mark 80%</small>Chapter test";
+  t.addEventListener("click", () => startTest(false));
+  stepsEl.appendChild(t);
+}
+
+function hideMedia() {
+  mediaEl.classList.add("hidden");
+  boardFace.classList.remove("split");
+  mediaFrame.src = "about:blank";
+}
+
+function showMedia(item) {
+  boardFace.classList.add("split");
+  mediaEl.classList.remove("hidden");
+  mediaTitle.textContent = item.title;
+  mediaOpen.href = item.url;
+  mediaFrame.src = item.url;
+}
+
+function currentLines() {
+  const step = LESSON[stepIndex];
+  if (lineBucket === "after") return step.afterMedia || [];
+  return step.lines;
+}
+
+function showSentence() {
+  const lines = currentLines();
+  const step = LESSON[stepIndex];
+  modeLabel.textContent = "Teacher";
+  stepTitle.textContent = step.title;
+  boardKicker.textContent = "On the board";
+  boardPage.textContent = step.kicker;
+  pageEl.src = step.page;
+  pageEl.alt = step.alt;
+  saidEl.textContent = lines[lineIndex] || "";
+  checkEl.classList.add("hidden");
+  testEl.classList.add("hidden");
+  controlsEl.classList.remove("hidden");
+  renderControls();
+}
+
+function renderControls() {
+  const lines = currentLines();
+  controlsEl.innerHTML = "";
+  const status = document.createElement("div");
+  status.className = "history";
+  status.textContent = "Sentence " + (lineIndex + 1) + " of " + lines.length + (speaking ? " · speaking" : paused ? " · paused" : "");
+  controlsEl.appendChild(status);
+  const row = document.createElement("div");
+  row.className = "row";
+  row.appendChild(button(paused || !speaking ? "Speak" : "Pause", "primary", () => {
+    if (speaking && !paused) {
+      paused = true;
+      window.speechSynthesis && speechSynthesis.cancel();
+      speaking = false;
+      renderControls();
+    } else {
+      paused = false;
+      speakCurrent();
+    }
+  }));
+  row.appendChild(button("Again", "", () => { paused = false; speakCurrent(); }));
+  row.appendChild(button("Next sentence", "", () => nextSentence()));
+  controlsEl.appendChild(row);
+}
+
+function button(label, cls, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn" + (cls ? " " + cls : "");
+  b.textContent = label;
+  b.addEventListener("click", fn);
+  return b;
+}
+
+function appleSpeech() {
+  const ua = navigator.userAgent || "";
+  return /applewebkit/i.test(ua) && !/chrome|chromium|edg|opr|android/i.test(ua);
+}
+
+function pickVoice() {
+  if (!window.speechSynthesis) return null;
+  let voices = speechSynthesis.getVoices();
+  if (!voices.length) voices = speechSynthesis.getVoices();
+  const blob = v => (v.name || "") + " " + (v.voiceURI || "") + " " + (v.lang || "");
+  const male = v => (/\bmale\b|rishi|ravi|prabhat|hemant|madhur|daniel|\balex\b|fred|oliver|aaron|arthur|gordon|ralph|albert|david|thomas/i.test(blob(v))) && !/female/i.test(blob(v));
+  const female = v => !male(v) && /female|heera|neerja|swara|aditi|veena|samantha|karen|moira|tessa|victoria|serena|fiona|susan|allison|ava|kathy|zira|hazel/i.test(blob(v));
+  const women = voices.filter(female);
+  const indianWomen = women.filter(v => /en[-_]IN/i.test(v.lang || "") || /india|indian/i.test(blob(v)));
+  if (indianWomen.length) {
+    return indianWomen.find(v => /neerja/i.test(v.name || ""))
+      || indianWomen.find(v => /heera/i.test(v.name || ""))
+      || indianWomen.find(v => /swara/i.test(v.name || ""))
+      || indianWomen.find(v => /veena/i.test(v.name || ""))
+      || indianWomen[0];
+  }
+  let englishWomen = women.filter(v => /^en[-_]/i.test(v.lang || ""));
+  if (appleSpeech()) englishWomen = englishWomen.filter(v => !/en[-_]GB/i.test(v.lang || ""));
+  return englishWomen.find(v => /samantha/i.test(v.name || ""))
+    || englishWomen.find(v => /karen/i.test(v.name || ""))
+    || englishWomen.find(v => /moira/i.test(v.name || ""))
+    || englishWomen.find(v => /tessa/i.test(v.name || ""))
+    || englishWomen[0]
+    || null;
+}
+
+let appleSpeechKeepAlive = 0;
+
+function speak(text) {
+  const my = ++token;
+  if (!window.speechSynthesis) return Promise.resolve(my);
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve(my);
+    };
+    const start = () => {
+      if (my !== token) { finish(); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.8;
+      u.pitch = 1;
+      u.lang = "en-US";
+      const voice = pickVoice();
+      if (voice) {
+        u.voice = voice;
+        if (voice.lang) u.lang = String(voice.lang).replace("_", "-");
+      }
+      u.onend = finish;
+      u.onerror = finish;
+      speechSynthesis.resume();
+      speechSynthesis.speak(u);
+      if (appleSpeech() && !appleSpeechKeepAlive) {
+        appleSpeechKeepAlive = setInterval(() => {
+          if (speechSynthesis.speaking) speechSynthesis.resume();
+        }, 8000);
+      }
+    };
+    const busy = speechSynthesis.speaking || speechSynthesis.pending;
+    if (appleSpeech() && busy) {
+      speechSynthesis.cancel();
+      setTimeout(start, 120);
+    } else if (appleSpeech()) {
+      start();
+    } else {
+      speechSynthesis.cancel();
+      start();
+    }
+    setTimeout(finish, Math.min(60000, 2500 + text.length * 115));
+  });
+}
+
+async function speakCurrent() {
+  if (mode !== "lesson") return;
+  const lines = currentLines();
+  if (!lines[lineIndex]) return;
+  speaking = true;
+  paused = false;
+  showSentence();
+  const my = await speak(lines[lineIndex]);
+  speaking = false;
+  if (my !== token || paused || mode !== "lesson") return;
+  const step = LESSON[stepIndex];
+  if (lineBucket === "lines" && step.media) {
+    const due = step.media.filter(m => m.afterLine === lineIndex);
+    if (due.length) {
+      mediaQueue = due.slice();
+      openNextMedia();
+      return;
+    }
+  }
+  lineIndex += 1;
+  if (lineIndex >= lines.length) {
+    finishLines();
+    return;
+  }
+  speakCurrent();
+}
+
+function finishLines() {
+  const step = LESSON[stepIndex];
+  if (lineBucket === "lines" && step.afterMedia && !(step.media && step.media.length)) {
+    lineBucket = "after";
+    lineIndex = 0;
+    speakCurrent();
+    return;
+  }
+  if (step.check) {
+    openCheck(step.check, false);
+    return;
+  }
+  if (stepIndex === LESSON.length - 1) {
+    startTest(true);
+    return;
+  }
+  saidEl.textContent = "That part is complete. We move to the next page.";
+  controlsEl.innerHTML = "";
+  controlsEl.appendChild(button("Next page", "primary", () => goStep(stepIndex + 1)));
+}
+
+function openNextMedia() {
+  const item = mediaQueue.shift();
+  if (!item) {
+    const step = LESSON[stepIndex];
+    if (step.afterMedia) {
+      lineBucket = "after";
+      lineIndex = 0;
+      speakCurrent();
+      return;
+    }
+    lineIndex += 1;
+    const lines = currentLines();
+    if (lineIndex >= lines.length) finishLines();
+    else speakCurrent();
+    return;
+  }
+  token++;
+  speaking = false;
+  window.speechSynthesis && speechSynthesis.cancel();
+  showMedia(item);
+  saidEl.textContent = item.kind === "video"
+    ? "The video from the QR code is playing on the board, next to the page. Watch it, then we continue."
+    : "The book's activity is open on the board, next to the page. Try it, then we continue.";
+  controlsEl.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "row";
+  row.appendChild(button(mediaQueue.length ? "Next activity" : "Continue the lesson", "primary", () => {
+    if (!mediaQueue.length) hideMedia();
+    openNextMedia();
+  }));
+  controlsEl.appendChild(row);
+  speak(saidEl.textContent);
+}
+
+function nextSentence() {
+  token++;
+  speaking = false;
+  paused = false;
+  window.speechSynthesis && speechSynthesis.cancel();
+  const step = LESSON[stepIndex];
+  if (lineBucket === "lines" && step.media) {
+    const due = step.media.filter(m => m.afterLine === lineIndex);
+    if (due.length) {
+      mediaQueue = due.slice();
+      openNextMedia();
+      return;
+    }
+  }
+  lineIndex += 1;
+  const lines = currentLines();
+  if (lineIndex >= lines.length) finishLines();
+  else speakCurrent();
+}
+
+function openCheck(check, isRetry) {
+  token++;
+  window.speechSynthesis && speechSynthesis.cancel();
+  speaking = false;
+  checkState = { check, isRetry, misses: 0 };
+  controlsEl.classList.add("hidden");
+  checkEl.classList.remove("hidden");
+  modeLabel.textContent = "Check";
+  saidEl.textContent = "Answer this before we turn the page.";
+  drawCheck();
+  speak(check.q);
+}
+
+function drawCheck() {
+  const { check } = checkState;
+  checkEl.innerHTML = "<h3>Check</h3>";
+  const q = document.createElement("p");
+  q.style.marginTop = "0";
+  q.textContent = check.q;
+  checkEl.appendChild(q);
+  const box = document.createElement("div");
+  box.className = "choices";
+  check.choices.forEach((choice, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = choice;
+    b.addEventListener("click", () => answerCheck(i, b, box));
+    box.appendChild(b);
+  });
+  checkEl.appendChild(box);
+}
+
+function answerCheck(i, buttonEl, box) {
+  const state = checkState;
+  if (i === state.check.answer) {
+    buttonEl.classList.add("good");
+    const note = document.createElement("div");
+    note.className = "note good";
+    note.textContent = "Yes. " + state.check.why;
+    checkEl.appendChild(note);
+    [...box.children].forEach(el => el.disabled = true);
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginTop = "10px";
+    const last = stepIndex === LESSON.length - 1;
+    row.appendChild(button(last ? "Start the test" : "Next page", "primary", () => {
+      checkEl.classList.add("hidden");
+      controlsEl.classList.remove("hidden");
+      if (last) startTest(true);
+      else goStep(stepIndex + 1);
+    }));
+    checkEl.appendChild(row);
+    speak("Yes. " + state.check.why);
+    return;
+  }
+  state.misses += 1;
+  buttonEl.classList.add("bad");
+  let note = checkEl.querySelector(".note");
+  if (!note) {
+    note = document.createElement("div");
+    checkEl.appendChild(note);
+  }
+  note.className = "note bad";
+  note.textContent = state.check.why;
+  speak(state.check.why);
+  if (state.misses >= 2 && state.check.retry && !state.isRetry) {
+    const again = document.createElement("div");
+    again.className = "row";
+    again.style.marginTop = "10px";
+    again.appendChild(button("Try a second question", "primary", () => openCheck(state.check.retry, true)));
+    checkEl.appendChild(again);
+  }
+}
+
+function goStep(i) {
+  token++;
+  window.speechSynthesis && speechSynthesis.cancel();
+  mode = "lesson";
+  stepIndex = i;
+  lineIndex = 0;
+  lineBucket = "lines";
+  mediaQueue = [];
+  paused = false;
+  hideMedia();
+  checkEl.classList.add("hidden");
+  testEl.classList.add("hidden");
+  controlsEl.classList.remove("hidden");
+  renderNav();
+  showSentence();
+  speakCurrent();
+}
+
+function makePaper() {
+  const fresh = BANK.filter(q => !seenIds.includes(q.id));
+  let pool = fresh.length >= 10 ? fresh : BANK.slice();
+  pool = shuffle(pool);
+  const paper = [];
+  const topics = new Set();
+  pool.forEach(q => {
+    if (paper.length >= 10) return;
+    if (topics.has(q.topic)) return;
+    topics.add(q.topic);
+    paper.push(q);
+  });
+  pool.forEach(q => {
+    if (paper.length >= 10) return;
+    if (!paper.includes(q)) paper.push(q);
+  });
+  return shuffle(paper).slice(0, 10);
+}
+
+function startTest(speakIntro) {
+  token++;
+  window.speechSynthesis && speechSynthesis.cancel();
+  hideMedia();
+  mode = "test";
+  const review = LESSON[LESSON.length - 1];
+  pageEl.src = review.page;
+  pageEl.alt = review.alt;
+  boardKicker.textContent = "On the board";
+  boardPage.textContent = "Chapter review";
+  modeLabel.textContent = "Test";
+  stepTitle.textContent = "Ten questions · pass mark 80%";
+  saidEl.textContent = "The chapter review stays on the board. Answer all ten questions, then I will mark them. You need 8 correct answers.";
+  controlsEl.classList.add("hidden");
+  checkEl.classList.add("hidden");
+  testEl.classList.remove("hidden");
+  paper = makePaper();
+  renderNav();
+  drawPaper(null);
+  if (speakIntro) speak(saidEl.textContent);
+}
+
+function drawPaper(result) {
+  testEl.innerHTML = "";
+  const h = document.createElement("h3");
+  h.textContent = result ? "Result" : "Chapter test";
+  testEl.appendChild(h);
+  if (!result) {
+    const intro = document.createElement("p");
+    intro.textContent = "Attempt " + (attempts.length + 1) + ". Choose one answer for each question.";
+    testEl.appendChild(intro);
+  } else {
+    const score = document.createElement("p");
+    score.className = "scoreline";
+    score.textContent = result.correct + " / 10 · " + result.percent + "%";
+    testEl.appendChild(score);
+    const verdict = document.createElement("div");
+    verdict.className = "note " + (result.passed ? "good" : "bad");
+    verdict.textContent = result.passed
+      ? "Passed. The mark is at least 80%. This chapter test is complete."
+      : "Not yet. The pass mark is 80%, so 8 out of 10. Read the corrections, then take a new test.";
+    testEl.appendChild(verdict);
+  }
+  if (attempts.length) {
+    const hist = document.createElement("div");
+    hist.className = "history";
+    attempts.forEach((a, n) => {
+      const d = document.createElement("div");
+      d.textContent = "Attempt " + (n + 1) + ": " + a.correct + "/10 (" + a.percent + "%) " + (a.passed ? "passed" : "below the pass mark");
+      hist.appendChild(d);
+    });
+    testEl.appendChild(hist);
+  }
+  paper.forEach((q, index) => {
+    const block = document.createElement("div");
+    block.className = "q";
+    const p = document.createElement("p");
+    p.textContent = (index + 1) + ". " + q.q;
+    block.appendChild(p);
+    q.choices.forEach((choice, ci) => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = q.id;
+      input.value = String(ci);
+      if (result) input.disabled = true;
+      if (result && result.picks[q.id] === ci) input.checked = true;
+      label.appendChild(input);
+      const span = document.createElement("span");
+      span.textContent = choice;
+      if (result && ci === q.answer) span.style.fontWeight = "680";
+      label.appendChild(span);
+      block.appendChild(label);
+    });
+    if (result && result.picks[q.id] !== q.answer) {
+      const why = document.createElement("div");
+      why.className = "note bad";
+      const chosen = result.picks[q.id];
+      why.textContent = (chosen == null ? "No answer was chosen. " : "The chosen answer was not right. ") + q.why;
+      block.appendChild(why);
+    } else if (result) {
+      const why = document.createElement("div");
+      why.className = "note good";
+      why.textContent = "Correct. " + q.why;
+      block.appendChild(why);
+    }
+    testEl.appendChild(block);
+  });
+  const row = document.createElement("div");
+  row.className = "row";
+  if (!result) {
+    row.appendChild(button("Mark the test", "primary", gradePaper));
+    row.appendChild(button("Read question 1 aloud", "", () => speak("Question 1. " + paper[0].q)));
+  } else if (!result.passed) {
+    row.appendChild(button("Take the next test", "primary", () => startTest(true)));
+  } else {
+    row.appendChild(button("Hear the result", "", () => speak("You passed with " + result.correct + " out of 10. That is " + result.percent + " percent.")));
+  }
+  testEl.appendChild(row);
+}
+
+function gradePaper() {
+  const picks = {};
+  let correct = 0;
+  paper.forEach(q => {
+    const selected = testEl.querySelector("input[name='" + q.id + "']:checked");
+    const value = selected ? Number(selected.value) : null;
+    picks[q.id] = value;
+    if (value === q.answer) correct += 1;
+  });
+  const percent = Math.round((correct / paper.length) * 100);
+  const result = { correct, percent, passed: percent >= 80, picks, ids: paper.map(q => q.id) };
+  attempts.push({ correct, percent, passed: result.passed, ids: result.ids });
+  seenIds = seenIds.concat(result.ids);
+  saveAttempts();
+  drawPaper(result);
+  const verdict = result.passed
+    ? "You scored " + correct + " out of 10, which is " + percent + " percent. You have passed."
+    : "You scored " + correct + " out of 10, which is " + percent + " percent. The pass mark is 80 percent. We will take another test.";
+  saidEl.textContent = verdict;
+  speak(verdict);
+}
+
+document.getElementById("start-btn").addEventListener("click", () => {
+  document.getElementById("gate").classList.add("hidden");
+  saveAttempts();
+  renderNav();
+  goStep(0);
+});
+
+if (window.speechSynthesis) {
+  speechSynthesis.onvoiceschanged = () => pickVoice();
+  speechSynthesis.getVoices();
+}
+saveAttempts();
+renderNav();
+</script>
+</body>
+</html>
