@@ -1,499 +1,514 @@
-# Community Library Web App — Software Design Plan
+# Community Library Web App — Consolidated Software Design Plan
 
-A neighborhood book-sharing app for kids. A kid lists a book with pickup coordinates, a deposit, and a daily rent. Another kid finds nearby books, borrows one, and is responsible for pickup and return. Rent accrues by the day and is capped at the deposit. Returning the book releases the remaining deposit. If the book is never returned, or rent would exceed the deposit, the deposit is forfeited to the owner and the borrower keeps the book.
+Working title: Community Library. Branding comes later.
+
+A website for kids in India to share physical books. A kid lists a copy with pickup coordinates, a deposit, and a daily rent. Another kid finds nearby books, borrows a copy, and is responsible for pickup and return. Rent accrues daily and is capped at the deposit. Phase one uses an honor-system deposit promise. A payment gateway can be added later without redesigning the loan or deposit model.
 
 This document is the design plan only. Application code comes in later work.
+
+Launch constraints:
+
+- Platform: website.
+- Language: English only.
+- Currency: INR.
+- Market: India.
+- Signup: phone number OTP.
+- Minimum age: 7. Kids borrow themselves. No parental approval until a payment gateway is planned.
+- Data retention: indefinite. No auto-delete.
 
 ---
 
 ## 1. Product goals
 
-- Let kids share physical books in their neighborhood without a central library building.
-- Make location, deposit, and daily rent first-class listing fields.
-- Hold the deposit while a book is out, then settle rent and refunds with clear money rules.
-- Keep kids safe: approximate public locations, guardian involvement, and moderation.
-- Keep pickup and return as in-person handoffs. The app coordinates; families move the books.
+- Let kids share physical books nearby.
+- Make location, deposit, and daily rent required listing fields.
+- Record deposit, rent, return, forfeit, and keep-the-book outcomes with one loan and deposit model.
+- Show public trust signals: ratings both ways, and borrower history of books taken, returned, and forfeited.
+- Keep pickup and return as in-person handoffs. The website coordinates; kids move the books.
+- Moderate flags and damage claims, starting with Deepak and expanding to parent volunteers.
 
 ## 2. Actors
 
 | Actor | Role |
 | --- | --- |
-| Kid | Lists books, searches nearby, borrows, confirms pickup and return. |
-| Guardian | Approves the kid account, funds deposits, receives money settlements, and is the legal contact. |
-| Moderator | Reviews reports, listings, and safety incidents. |
-| System jobs | Accrue rent, detect deposit-cap events, expire stale requests, and send reminders. |
+| Kid (age 7+) | Signs up with phone OTP. Lists copies, searches nearby, borrows, chats, rates, flags, blocks, and favorites. |
+| Owner | The kid who listed a copy. Picks from the waitlist, pauses or unpauses, confirms receipt on return. |
+| Borrower | The kid who takes a copy. Agrees a loan length of at least 1 day, may request extensions while rent stays under the deposit. |
+| Moderator | Deepak first. Later a pool of parent volunteers. Acts on flags and damage claims. |
+| System jobs | Accrue daily rent, expire ignored borrow requests after 2 days, auto-release deposit after the 2-day owner-confirm SLA, auto-hide listings at 20 reports, send push and SMS. |
 
-Kids operate the catalog. Guardians own payment methods and legal consent. Moderators handle safety.
+Kids act on their own accounts at launch. Parent volunteers appear in moderation. Parental approval of borrowing waits until a payment gateway is planned.
 
-## 3. Core business rules
+## 3. Confirmed product rules
 
-These rules are the source of truth for schema, API, payments, and UI copy.
+These rules are the source of truth for schema, API, and UI.
 
-### 3.1 Listing a book
+### 3.1 Accounts and trust
 
-Each listing records:
+- Minimum age is 7.
+- Kids borrow themselves.
+- No parental approval until a payment gateway is planned.
+- Signup verifies a phone number with OTP.
+- Public borrower history is visible to owners: books taken, returned, and forfeited.
+- Ratings are public for both borrowers and owners, and visible to all.
+- There is no hard trust threshold that blocks a borrow.
+- New-borrower soft ranking: for accounts under one week old, high-deposit books sort lower. A “new borrower” badge is shown.
+- Block works in both directions. The blocked party sees a generic message.
+- Favorites / saved list is supported.
 
-- Book identity (title, author, optional ISBN, condition, photos).
-- Pickup location as latitude and longitude, plus a human-readable place note (for example “front desk of community center”).
-- Owner-set **deposit** `D` (currency amount, `D > 0`).
-- Owner-set **daily rent** `R` (currency amount, `R > 0`, and `R <= D`).
-- Availability status.
+### 3.2 Listings
 
-The owner chooses `D` and `R`. The platform validates ranges and currency.
+Each listing is one physical copy and records:
 
-### 3.2 Search and borrow
+- Title (required)
+- Author (required)
+- Photo (optional)
+- Category / genre
+- Location coordinates
+- Deposit amount (INR)
+- Daily rent (INR)
+- Owner
+- Status: `available`, `unavailable`, or `paused`
 
-- Borrowers search by nearby location (distance from the searcher’s coordinates or a map viewport).
-- A successful borrow creates a loan. The borrower is responsible for picking up the book and returning it to the owner.
-- Exact pickup coordinates are shown to the borrower only after the loan is accepted and the deposit is held.
+Listing rules:
 
-### 3.3 Rent accrual
+- Multiple owners can list the same title. Each copy is pinned to its own coordinates.
+- A kid may create unlimited listings.
+- The owner can pause and unpause a listing.
+- Deposit and rent are locked once the listing is live, and editable when there is no active loan.
+- If the owner deletes their account, active borrows run to completion. The listing is archived or hidden afterward.
+- A listing stays visible after flags until a moderator acts. At 20 reports it is auto-hidden.
 
-- Rent starts on the **pickup day** (calendar date in the listing’s local timezone), after both parties confirm pickup.
-- Rent accrues **per day borrowed**. Day count is the number of calendar days from pickup date through the current date, inclusive of the pickup day, or an equivalent 24-hour-period rule chosen at implementation. Pick one rule and use it everywhere. Recommended default: **calendar days, pickup day counts as day 1**.
-- Accrued rent on day `n` is `min(n * R, D)`.
-- Rent never exceeds the deposit.
+### 3.3 Search and waitlist
 
-### 3.4 Return settlement
+- Default search radius is a fixed 1 km. The borrower can extend the radius.
+- Results can be shown as a map view or a distance-sorted list. The borrower toggles between them.
+- If a copy is not free, borrowers can join a waitlist. The owner picks from the waitlist.
 
-When the owner confirms the book is back:
+### 3.4 Loans
 
-- Accrued rent `A = min(days_borrowed * R, D)`.
-- Owner receives `A`.
-- Borrower’s deposit hold is released for `D - A` (refund or release of the unused hold).
-- Listing returns to available (or to a condition-review state if damage is reported).
+- A loan records start date and agreed days. Minimum agreed length is 1 day.
+- Extensions are allowed while rent stays under the deposit.
+- There is no cap on concurrent borrows per kid, as long as each borrow has its own deposit.
+- One listing (one physical copy) has at most one active loan.
+- Ignored borrow requests expire after 2 days.
+- Borrowers pick up and return the book themselves.
+- Chat is available for the loan and is retained forever after the loan ends.
 
-### 3.5 Deposit cap and non-return
+### 3.5 Deposit and rent (phase one honor system)
 
-Two events end the loan with the deposit forfeited to the owner:
+- Currency is INR.
+- In phase one the deposit is an honor-system promise flag. There is no payment processor.
+- The loan and deposit model must allow a payment gateway later without a redesign.
+- Rent accrues daily and is capped at the deposit.
+- Early return: rent is pro-rated; the unused remainder of the deposit promise is released.
+- Late return while accrued rent is still within the deposit: the owner keeps the full accrued rent.
+- If the borrower never returns the book, or rent would exceed the deposit, the deposit is forfeited to the owner and the borrower keeps the book.
+- The owner must confirm receipt before the deposit releases.
+- If the owner does not confirm within 2 days, the deposit auto-releases to the borrower.
+- Damage claims are handled by the parent moderator pool.
 
-1. **Rent would exceed the deposit.** When `days_borrowed * R >= D`, rent is capped at `D`. The loan converts to a **kept** outcome: the full deposit goes to the owner, and the borrower keeps the book.
-2. **The borrower never returns the book.** After a configured overdue window past the cap date (or a separate “lost book” declaration by the owner, confirmed by a job or moderator), the same outcome applies: deposit forfeited to the owner, borrower keeps the book.
+### 3.6 Notifications, language, platform, retention
 
-After a kept outcome:
+- Notifications use a mix of push alerts and SMS.
+- English only at launch.
+- Website at launch. Working title is acceptable.
+- Data retention is indefinite. No auto-delete. Chat is retained forever after the loan ends.
 
-- The listing is closed. The book is no longer offered by the original owner.
-- The borrower is recorded as the current holder. They may later list the book themselves if product policy allows relisting.
-- No further rent accrues.
+## 4. Domain model
 
-### 3.6 Worked example
+### 4.1 Key entities
 
-- Deposit `D = 100`, daily rent `R = 10`.
-- Pickup confirmed on day 1.
-- Returned on day 4: days borrowed = 4, accrued rent = 40. Owner gets 40. Borrower gets 60 back.
-- Still out on day 10: `10 * 10 = 100`, which meets the deposit. Deposit of 100 is forfeited to the owner. Borrower keeps the book.
+| Entity | Purpose | Key fields |
+| --- | --- | --- |
+| Account | Kid user, age 7+ | Phone (OTP-verified), display identity, created_at (for new-borrower window), status |
+| BookListing | One physical copy | Title, author, optional photo, category/genre, coordinates, deposit_inr, daily_rent_inr, owner, status (`available` / `unavailable` / `paused`), archived flag |
+| Borrower | Role of an account on a loan | Account id, public history counters: taken, returned, forfeited |
+| Loan | One borrow of one listing | Listing, borrower, start date, agreed days, extensions, state, accrued rent |
+| Deposit | Promise attached to a loan | Amount INR, honor_system_promise flag, state (`promised`, `released`, `forfeited`), gateway reference nullable for later |
+| WaitlistEntry | Queue for a listing | Listing, borrower, created_at, owner-pick outcome |
+| Rating | Public score after a loan | From account, to account, loan, score, visible to all |
+| Block | Bidirectional hide | Blocker, blocked, created_at |
+| Flag / Report | Moderation signal | Reporter, target listing or account, reason, created_at |
+| ChatThread / ChatMessage | Loan conversation | Loan, participants, body, retained forever |
+| Favorite | Saved listing | Account, listing |
+| ModerationCase | Flag review or damage claim | Type, target, report count, status, moderator |
+| Notification | Push or SMS | Account, channel, event, sent_at |
 
-### 3.7 Invariants
+### 4.2 Listing status
 
-- A book has at most one active loan.
-- Deposit hold amount equals `D` for the life of an active loan.
-- Money movements are ledger entries. Balances are derived from the ledger.
-- Location privacy: public search uses a coarsened location. Exact coordinates are limited to the active loan parties.
-- Every kid account is linked to a guardian before listing or borrowing.
+- `available` — can be requested or waitlisted according to loan state.
+- `unavailable` — on loan, or otherwise not borrowable.
+- `paused` — owner paused the listing. Existing rules for active loans still apply.
+- Archived / hidden — used after owner account deletion once active borrows finish, and after moderator hide or 20-report auto-hide.
 
-## 4. Suggested tech stack
+### 4.3 Loan state machine
+
+```
+requested → accepted → active (start date set, agreed days running)
+requested → expired (ignored for 2 days)
+requested → declined
+active → extension_requested → active (if rent stays under deposit)
+active → return_marked → owner_confirm_pending
+owner_confirm_pending → settled_returned (owner confirms, or 2-day SLA auto-release)
+active → forfeited_kept (non-return, or rent would exceed deposit)
+active → damage_review (damage claim → parent moderator pool)
+```
+
+### 4.4 Deposit state machine (honor system now, gateway later)
+
+```
+promised → released          (return settled, or 2-day SLA)
+promised → forfeited         (non-return, or rent cap reached; borrower keeps book)
+promised → held_for_review   (damage claim)
+```
+
+Phase one stores `honor_system_promise = true` and leaves gateway fields empty. A later gateway adapter authorizes, captures, and refunds against the same Deposit record. Loan states and settlement outcomes stay the same.
+
+### 4.5 Invariants
+
+- Title and author are required on every listing.
+- Each listing has its own coordinates, deposit, and daily rent.
+- Agreed days >= 1.
+- Accrued rent never exceeds deposit.
+- Extensions are rejected once rent would meet or exceed the deposit.
+- Deposit and rent cannot change while a listing has an active loan.
+- A blocked pair cannot start a new loan; the UI shows a generic message.
+- New accounts (under 7 days) see high-deposit books ranked lower, with a “new borrower” badge.
+- Chat, loans, ratings, flags, and history are retained indefinitely.
+
+## 5. Suggested tech stack
 
 | Layer | Recommendation | Why |
 | --- | --- | --- |
-| Web app | Next.js (App Router) + TypeScript | One codebase for UI and server routes; good fit for maps, auth, and forms. |
-| API | Next.js Route Handlers or a small NestJS service | REST (or tRPC) with typed contracts. Start with Next.js if the team is small. |
-| Database | PostgreSQL + PostGIS | Relational loans and money, plus geo queries (`ST_DWithin`, bounding boxes). |
-| ORM | Prisma or Drizzle | Schema migrations and typed queries. PostGIS columns may need raw SQL for geo. |
-| Auth | Auth.js or Clerk, with guardian–kid linking | Session auth, guardian invites, role checks. |
-| Maps | MapLibre + OpenStreetMap tiles, or Mapbox | Nearby search UI, pin placement, distance display. |
-| Payments | Stripe (PaymentIntents with manual capture / holds) | Authorize the deposit, capture accrued rent on return, release the rest. Guardians are the Stripe customers. |
-| Jobs | Inngest, Trigger.dev, or a cron worker | Daily rent accrual, cap detection, reminders. |
-| Files | S3-compatible object storage | Book photos. |
-| Moderation | In-app reports + admin console | Listing review, user reports, audit log. |
-| Hosting | Vercel or Fly.io + managed Postgres (Neon, RDS, or Supabase) | Matches Next.js; Postgres with PostGIS must be confirmed on the chosen host. |
-| Observability | Structured logs, Sentry, payment webhook audit | Money and safety flows need traces. |
+| Website | Next.js (App Router) + TypeScript | Launch is a website; one codebase for pages and API. |
+| API | Next.js Route Handlers | Enough for phase-one honor-system flows. |
+| Database | PostgreSQL + PostGIS | Listings, loans, and 1 km nearby search. |
+| Auth | Phone OTP provider suitable for India | Matches the confirmed signup rule. |
+| Maps | MapLibre + OpenStreetMap, or Mapbox | Map view plus distance-sorted list. |
+| Deposit (phase one) | Internal Deposit record with honor-system promise flag | No payment processor at launch. |
+| Deposit (later) | Gateway adapter (India rails, INR) behind the same Deposit model | Swap-in without redesigning loans. |
+| Notifications | Web push + SMS provider | Confirmed push and SMS mix. |
+| Jobs | Cron worker or hosted job runner | Daily rent, 2-day request expiry, 2-day owner SLA, 20-report auto-hide. |
+| Files | Object storage | Optional listing photos. |
+| Hosting | Managed Postgres with PostGIS + website host | India launch, English UI. |
 
-**Currency:** store amounts as integer minor units (for example paise or cents) plus an ISO currency code.
-
-**Timezone:** store timestamps in UTC. Compute “day borrowed” in the listing’s IANA timezone.
-
-## 5. Domain model (shared across phases)
-
-### 5.1 Key entities
-
-- **User** — account identity, role (`kid`, `guardian`, `moderator`).
-- **GuardianLink** — guardian ↔ kid, consent status.
-- **BookListing** — book metadata, owner, deposit, daily rent, exact location, public geohash/approx point, status.
-- **Loan** — listing, borrower, state machine, pickup/return timestamps, days borrowed, accrued rent.
-- **DepositHold** — payment provider hold id, amount, status (`authorized`, `partially_captured`, `captured`, `released`, `failed`).
-- **LedgerEntry** — immutable money movement (hold, capture rent, refund remainder, forfeit).
-- **LocationPrivacyView** — derived: public approx point vs exact point for loan parties.
-- **Report** — reporter, target (listing, user, loan), reason, status.
-- **AuditEvent** — who did what, for moderation and payment disputes.
-
-### 5.2 Listing status
-
-`draft` → `pending_review` → `available` → `reserved` → `on_loan` → `available`  
-Also: `kept_by_borrower`, `hidden`, `removed`.
-
-### 5.3 Loan state machine
-
-```
-requested → accepted → deposit_held → picked_up → returned
-                 ↘ declined / expired
-picked_up → overdue → kept (deposit forfeited)
-picked_up → kept (rent reached deposit)
-```
-
-Pickup requires confirmation from borrower and owner. Return requires owner confirmation that the book is back; borrower may mark “I returned it” as a signal.
-
-### 5.4 Money on each transition
-
-| Event | Hold | Capture to owner | Release to borrower |
-| --- | --- | --- | --- |
-| Loan accepted | Authorize `D` | 0 | 0 |
-| Daily accrual (informational) | Unchanged | 0 | 0 |
-| Return on day `n` | Close hold | `min(n*R, D)` | `D - min(n*R, D)` |
-| Cap reached or never returned | Close hold | `D` | 0 |
-
-If the payment provider cannot partial-capture, capture `D` on settlement and refund `D - A` to the guardian. Record both as ledger entries.
+Store money as integer paise plus currency `INR`. Compute daily rent in India time (`Asia/Kolkata`) unless a listing later stores its own zone.
 
 ## 6. Build phases
 
-Each phase lists main components, key entities, and what gets built. Later phases depend on earlier ones. Safety constraints apply from phase 1 even if the moderation console lands later.
+The work is organized as six phases. Each phase lists main components, key entities, and what gets built.
 
 ### Phase 1 — Domain model and data schema
 
 **Main components**
 
-- Canonical domain glossary and state machines (listing, loan, deposit).
+- Domain glossary and state machines for listing, loan, deposit, waitlist, block, flag, and moderation case.
 - PostgreSQL schema with PostGIS.
-- Migration tooling and seed data for local development.
-- Money and day-count rules encoded as documented invariants (and later as unit tests).
+- Migrations and seed data.
+- Honor-system deposit fields, with nullable gateway columns reserved for later.
 
 **Key entities**
 
-- User, GuardianLink, BookListing, Loan, DepositHold, LedgerEntry, Report, AuditEvent.
+- Account, BookListing, Borrower history, Loan, Deposit, WaitlistEntry, Rating, Block, Flag/Report, ChatThread, ChatMessage, Favorite, ModerationCase, Notification.
 
 **What gets built**
 
-- Tables, indexes, and foreign keys.
-- `geography(Point, 4326)` (or `geometry`) on listings for exact location.
-- Public location fields: geohash or rounded coordinates for search cards.
-- Check constraints: `deposit > 0`, `daily_rent > 0`, `daily_rent <= deposit`, one active loan per listing.
-- Enum types for listing status, loan status, hold status, user role.
-- Seed fixtures: two kids, two guardians, a few nearby listings.
+- Tables, indexes, and foreign keys for every entity in section 4.
+- Listing status enum: `available`, `unavailable`, `paused`.
+- Required title and author; optional photo; category/genre; coordinates; deposit INR; daily rent INR; owner.
+- Loan fields: start date, agreed days (min 1), extension count or extension records.
+- Deposit fields: amount, `honor_system_promise`, state, nullable gateway ids.
+- Geo index on listing coordinates.
+- Unique active loan per listing.
+- Report counter on listings for the 20-report auto-hide rule.
+- Account `created_at` for the one-week new-borrower window.
+- Seed fixtures: owners, borrowers (including one account under one week old), copies of the same title at different coordinates, paused listings, waitlist rows.
 
 **Exit criteria**
 
 - Schema migrates cleanly.
-- Invariants are written down and reviewable.
-- Geo index exists for nearby queries.
+- Honor-system deposits can be stored with no payment processor.
+- Gateway columns exist and stay unused.
+- Invariants in section 4.5 are expressible as constraints or documented checks.
 
-### Phase 2 — Identity, guardian consent, and backend API
+### Phase 2 — Backend API
 
 **Main components**
 
-- Auth (sign-up, session, roles).
-- Guardian invite and consent flow.
-- REST (or tRPC) API for listings, loans, and profile.
-- Authorization middleware (kid can act only on own listings/loans; guardian can view linked kid activity).
+- Phone OTP signup and session auth.
+- Age gate: reject signup under 7.
+- Listing, waitlist, loan, deposit-promise, rating, block, favorite, chat, and history APIs.
+- Authorization for owner vs borrower vs moderator.
+- Jobs: daily rent, request expiry at 2 days, owner-confirm SLA at 2 days.
 
 **Key entities**
 
-- User, GuardianLink, BookListing, Loan, AuditEvent.
+- Account, BookListing, Loan, Deposit, WaitlistEntry, Rating, Block, Favorite, ChatMessage, Borrower history.
 
 **What gets built**
 
-- `POST /listings` — create listing with coordinates, deposit, daily rent.
-- `GET /listings/:id`, `PATCH /listings/:id`, `POST /listings/:id/hide`.
-- `POST /loans` — request borrow.
-- `POST /loans/:id/accept`, `/decline`, `/confirm-pickup`, `/confirm-return`.
-- Loan transition guards (wrong actor or wrong state → 409).
-- Idempotency keys on money-adjacent endpoints (used fully in phase 4).
-- OpenAPI or typed client for the frontend.
+- Signup and login with phone OTP. No parental-approval step.
+- Create, edit, pause, and unpause listings. Lock deposit and rent while a loan is active; allow edits when no active loan.
+- Unlimited listings per kid. Same title allowed for multiple owners, each with its own coordinates.
+- Borrow request with agreed days >= 1. Concurrent borrows allowed per kid, each with its own deposit promise.
+- Ignore path: request expires after 2 days.
+- Waitlist join; owner picks a borrower from the waitlist.
+- Accept request → create Loan + Deposit with `honor_system_promise`.
+- Daily rent accrual, cap at deposit, extension while rent stays under deposit.
+- Early return pro-rates rent. Late return within deposit keeps full accrued rent for the owner.
+- Owner confirm receipt releases deposit. After 2 days with no confirm, auto-release to borrower.
+- Non-return or rent exceeding deposit: forfeit deposit to owner, borrower keeps the book, listing stays unavailable / closed for that copy.
+- Public ratings both ways. Public borrower history: taken, returned, forfeited.
+- Block in both directions; generic error message.
+- Favorites add/remove/list.
+- Chat send/list; messages retained after loan end.
+- Owner account deletion: active borrows continue; listings archived or hidden afterward.
+- New-borrower flag for accounts under one week old.
 
 **Exit criteria**
 
-- A kid with guardian consent can create a listing and another kid can request a loan through the API.
-- Unauthorized access to exact coordinates or another family’s loans is rejected.
+- A kid aged 7+ can sign up with OTP, list a copy, and another kid can request, borrow, extend, return, and rate through the API.
+- Deposit settlement follows honor-system rules, including the 2-day owner SLA.
+- No payment processor is called.
 
 ### Phase 3 — Maps and location search
 
 **Main components**
 
-- Geocoding / pin-drop for listing location.
-- Nearby search API using PostGIS.
-- Map UI data contract (viewport, radius, result pins).
-- Location privacy layer.
+- Coordinate capture when listing a copy.
+- Nearby search with default radius 1 km, borrower-extendable.
+- Map view and distance-sorted list, with a toggle.
+- Distance calculation from borrower location to each copy’s coordinates.
 
 **Key entities**
 
-- BookListing (exact point, public approx point, place note).
-- Search query (center lat/lng or bbox, radius, filters).
+- BookListing (coordinates, status), search query (center, radius, sort).
 
 **What gets built**
 
-- `GET /listings/nearby?lat=&lng=&radius_m=` returning available books sorted by distance.
-- Filters: max daily rent, max deposit, text search on title/author.
-- Distance shown as approximate (“about 1.2 km”).
-- Public map pins jittered or snapped to a coarse grid so a home address is not published.
-- Exact coordinates and place note released only on `deposit_held` or later, to the two loan parties.
-- Owner flow: drop a pin, confirm the place note.
+- Owner sets coordinates for each copy. Two copies of the same title can sit at different pins.
+- `nearby` search defaults to 1 km. Borrower can extend the radius.
+- Results exclude paused, archived, hidden, and blocked-owner listings as required by other rules.
+- Map payload: pins for matching copies.
+- List payload: same matches sorted by distance.
+- New-borrower soft ranking applied on top of search: high-deposit books sort lower for accounts under one week old.
+- Distance shown on list cards.
 
 **Exit criteria**
 
-- Search returns listings inside the radius, nearest first.
-- Anonymous or unrelated users never receive exact coordinates.
+- Default search returns copies within 1 km.
+- Extending the radius returns farther copies.
+- Map and list show the same result set in different layouts.
+- Each copy appears at its own coordinates.
 
-### Phase 4 — Payments and deposit holding
+### Phase 4 — Deposit holding (honor system now, gateway later)
 
 **Main components**
 
-- Guardian payment method on file.
-- Deposit authorization at loan accept.
-- Daily rent calculator job.
-- Settlement on return, cap, or non-return.
-- Webhook handler and ledger.
+- Deposit promise service.
+- Rent and settlement calculator.
+- Gateway adapter interface, unimplemented in phase one.
+- Damage-claim hold path into moderation.
 
 **Key entities**
 
-- DepositHold, LedgerEntry, Loan (accrued rent, days borrowed), Guardian payment customer id.
+- Deposit, Loan, BookListing, ModerationCase.
 
 **What gets built**
 
-- On accept: authorize `D` against the borrower’s guardian. Loan moves to `deposit_held` only after authorization succeeds.
-- Pickup confirmation starts the rent clock.
-- Nightly (or hourly) job: recompute `days_borrowed` and `accrued_rent = min(days * R, D)`.
-- When `days * R >= D`: trigger kept-outcome settlement (capture full `D` to owner side, close listing as `kept_by_borrower`).
-- On confirmed return: capture accrued rent to the owner’s guardian payout path; release or refund the remainder to the borrower’s guardian.
-- Non-return path: after cap plus a grace period, or owner “not returned” plus moderator/job confirmation, same forfeit settlement.
-- Webhooks: authorization, capture, refund, failure. Failed hold blocks pickup.
-- Receipts visible to guardians.
+- On loan accept: create Deposit in INR with `honor_system_promise = true`. No processor authorization.
+- Track promised, released, and forfeited states.
+- Settlement on confirmed return: pro-rated rent on early return; full accrued rent on late return within the cap; remainder released.
+- Owner confirm required before release. Job auto-releases to the borrower after 2 days.
+- Cap or non-return: mark deposit forfeited to the owner; record that the borrower keeps the book.
+- Damage claim: move deposit to review for the parent moderator pool.
+- Adapter interface for a future gateway: `promiseOrAuthorize`, `release`, `forfeit`, `refundRemainder`. Phase one implementation only flips honor-system flags.
+- Loan and Deposit tables stay the same when the gateway is added. Parental approval is planned together with that gateway, not in this phase.
 
 **Exit criteria**
 
-- Happy-path return splits deposit into rent and refund correctly.
-- Cap and non-return forfeit the full deposit and mark the book kept.
-- Ledger balances match provider records in test mode.
+- Every money outcome in section 3.5 can be recorded without a processor.
+- A later gateway can attach to Deposit without changing Loan states.
+- Currency on every deposit row is INR.
 
 ### Phase 5 — Frontend flows
 
 **Main components**
 
-- Kid-facing catalog, map, listing form, loan inbox.
-- Guardian-facing consent, payment, and activity views.
-- Shared layout, auth screens, empty and error states.
+- English website screens for signup, listing, search, waitlist, loan, chat, ratings, favorites, history, and notifications.
+- Map / list toggle.
+- New-borrower badge and soft ranking in search results.
+- Working title in the header. Final branding later.
 
 **Key entities**
 
-- Same as API: listings, loans, holds, guardian links. UI reads API DTOs only.
+- UI reads API DTOs for Account, BookListing, Loan, Deposit, WaitlistEntry, Rating, Favorite, ChatMessage, borrower history.
 
 **What gets built**
 
-- Sign-up: kid profile + guardian email invite.
-- List a book: photos, details, pin on map, deposit, daily rent, preview of “max days until deposit cap” (`floor(D / R)`).
-- Nearby search: map + list, radius control, book cards with approx distance, deposit, and daily rent.
-- Borrow request → wait for accept → deposit held → pickup instructions with exact location.
-- Active loan: days out, rent so far, remaining deposit, return reminder.
-- Return: borrower marks returned; owner confirms; settlement summary.
-- Kept outcome: clear message that the deposit went to the owner and the borrower keeps the book.
-- Guardian dashboard: linked kids, holds, refunds, forfeits.
+- Phone OTP signup. Age 7+ check. No parent-approval screen.
+- List a copy: title, author, optional photo, category/genre, coordinates, deposit, daily rent.
+- Pause / unpause. Edit deposit and rent only when no active loan.
+- Search: default 1 km, control to extend radius, map view, distance-sorted list, toggle.
+- High-deposit books sorted lower for new borrowers; “new borrower” badge visible.
+- Borrow request with agreed days (min 1). Waitlist when the owner must pick.
+- Owner inbox: accept, decline, pick from waitlist. Ignored requests show expiry at 2 days.
+- Active loan: start date, agreed days, rent so far, deposit cap, extension request while under the cap.
+- Return flow: borrower marks return; owner confirms receipt; 2-day SLA countdown; auto-release copy.
+- Forfeit / kept-book outcome screens.
+- Chat on the loan, still readable after the loan ends.
+- Public ratings both ways. Public borrower history for owners.
+- Favorites / saved list.
+- Block action with generic message on the blocked side.
+- Push and SMS preference / delivery for loan and moderation events.
+- Concurrent borrows listed separately, each with its own deposit.
 
 **Exit criteria**
 
-- A guardian-backed kid can list, another can find nearby, borrow, pick up, and return, and both see the correct money summary.
-- Cap scenario is visible in the UI before and after forfeit.
+- A kid can complete list → search → borrow → return → rate on the website in English.
+- Map and list toggle works at the default 1 km radius and at an extended radius.
+- Honor-system deposit states are visible. No payment checkout appears.
 
 ### Phase 6 — Moderation and safety for kids
 
 **Main components**
 
-- Listing review queue.
-- User reporting.
-- Moderator console.
-- Safety policies: location, messaging, photos, age.
-- Rate limits and abuse signals.
+- Flag / report on listings and accounts.
+- Moderator console for Deepak, later parent volunteers.
+- Damage-claim queue for the parent moderator pool.
+- Auto-hide job at 20 reports.
+- Block enforcement.
+- Safety copy for in-person pickup and return.
 
 **Key entities**
 
-- Report, AuditEvent, BookListing (`pending_review`, `hidden`, `removed`), User (suspended).
+- Flag/Report, ModerationCase, BookListing, Account, Block, Deposit, Loan, ChatMessage.
 
 **What gets built**
 
-- New listings start in `pending_review` until auto-checks or a moderator approve them (photos, prohibited content, implausible locations).
-- Report listing, report user, report loan problem (no-show, unsafe meetup, damaged book).
-- Moderator actions: hide listing, suspend user, force-cancel loan, note on audit log.
-- Meetup guidance: prefer public places in copy; place note required.
-- No public kid profiles with home location, school, or phone number.
-- Optional in-app messages limited to an active loan, retained for moderation, with guardian visibility.
-- Guardian alerts for new loans, overdue books, and forfeits.
-- Content rules for photos and text suitable for children.
+- Any signed-in kid can flag a listing or account.
+- Flagged books stay visible until a moderator acts.
+- At 20 reports, the listing is auto-hidden.
+- Deepak is the first moderator. The console supports adding parent volunteers later.
+- Damage claims route to the parent moderator pool, including after that pool exists.
+- Moderator actions: hide listing, dismiss flags, resolve damage claim, record outcome on the deposit and loan.
+- Chat retained forever is available to moderators for a case.
+- Block in both directions hides interaction and shows a generic message.
+- Public ratings and borrower history remain visible as trust signals. No hard trust cutoff.
+- New-borrower badge remains a soft signal only.
+- Notifications: push and SMS for flag outcomes, damage-case updates, and auto-hide.
+- Data retention stays indefinite; moderation does not auto-delete records.
 
 **Exit criteria**
 
-- A reported listing can be hidden without deleting ledger history.
-- Exact locations stay off public pages.
-- Guardians can see their kid’s loans and money events.
-
-### Phase 7 — Notifications, jobs, and launch hardening
-
-**Main components**
-
-- Email (and optional SMS) notifications.
-- Scheduled jobs already used for rent, plus reminders.
-- Admin metrics, backups, and runbooks.
-
-**Key entities**
-
-- Notification preference, Loan, DepositHold, AuditEvent.
-
-**What gets built**
-
-- Notify on request, accept, deposit held, pickup, daily rent milestones, approaching cap, return, refund, forfeit.
-- Remind borrower before the cap date.
-- Reconciliation job: ledger vs payment provider.
-- Basic metrics: active loans, overdue, forfeits, reports open.
-- Staging environment with Stripe test mode and PostGIS.
-
-**Exit criteria**
-
-- Overdue and cap paths notify both families.
-- Reconciliation flags mismatches.
+- A flagged listing stays visible after 1 report and hides at 20 reports or when a moderator acts.
+- A damage claim can be opened and resolved by a moderator.
+- Deepak can moderate without a parent-volunteer pool existing yet.
 
 ## 7. Cross-cutting design notes
 
-### 7.1 Privacy of coordinates
+### 7.1 Honor system and later gateway
 
-Store exact coordinates for matching and pickup. Publish only a coarsened point. Log access to exact coordinates on active loans.
+Phase one records a promise. The Deposit entity already has state and nullable gateway fields. Adding a processor later changes the adapter, and adds parental approval at that time. Loan settlement rules stay: daily rent, cap at deposit, owner confirm, 2-day SLA, forfeit and keep.
 
-### 7.2 Who pays
+### 7.2 One copy, one listing
 
-Guardians fund deposits and receive refunds and owner proceeds. The UI speaks to kids in simple terms (“deposit held”, “rent so far”) and shows guardians the legal money movement.
+Same title, many owners, many pins. Search ranks copies, not titles. Waitlist and loans attach to a listing id.
 
-### 7.3 Disputes
+### 7.3 Soft trust only
 
-Damage, no-show, and “I returned it but they say I didn’t” go to moderation. Money stays held until the dispute is resolved or a timeout policy runs. Timeout policy must be written before launch.
+Owners see history and ratings. New borrowers are ranked lower on high-deposit books and badged. No score blocks a borrow.
 
-### 7.4 Day-count choice
+### 7.4 Retention
 
-Document the chosen rule in API responses (`days_borrowed`, `rent_accrued`, `deposit_remaining`, `cap_date`) so the UI never recomputes money independently.
+Accounts, chats, loans, ratings, flags, and coordinates history are kept indefinitely. There is no auto-delete job.
 
-### 7.5 Out of scope for the first release
+### 7.5 Out of scope for launch
 
-- Shipping books by courier.
-- Multi-currency conversion.
-- Native mobile apps (responsive web first).
-- Social feeds, ratings beyond a simple post-loan thumbs signal.
-- Relisting a kept book (can be a follow-on once ownership transfer is stable).
+- Payment gateway checkout and parental approval.
+- Languages other than English.
+- Native mobile apps.
+- Final branding.
+- Courier delivery.
 
-## 8. Suggested build order and dependencies
+## 8. Build order
 
-1. Phase 1 schema and invariants  
-2. Phase 2 auth and API  
-3. Phase 3 nearby search  
-4. Phase 4 deposit holds and settlement  
-5. Phase 5 frontend on top of the API  
-6. Phase 6 moderation (start policy hooks in phases 1–3; console in phase 6)  
-7. Phase 7 notifications and launch hardening  
+1. Phase 1 — domain model and data schema  
+2. Phase 2 — backend API  
+3. Phase 3 — maps and location search  
+4. Phase 4 — honor-system deposit holding, gateway-ready  
+5. Phase 5 — website flows  
+6. Phase 6 — moderation and safety  
 
-Phase 5 can start with mocked payments after phase 3, then wire phase 4 before any real-money test.
+Phase 5 can start against phase 2 and 3 APIs while phase 4 settlement jobs land. Phase 6 needs flags, listings, and deposit review states from phases 1, 2, and 4.
 
-## 9. Acceptance scenarios (design-level)
+## 9. Acceptance scenarios
 
-1. **List:** Owner sets coordinates, deposit 100, daily rent 10. Listing appears in nearby search with approximate location only.  
-2. **Borrow and return early:** Pickup day 1, return day 3. Rent 30. Owner receives 30. Borrower deposit remainder 70 released. Book available again.  
-3. **Cap:** Book still out when rent reaches 100. Full deposit to owner. Borrower keeps the book. Listing closed.  
-4. **Never returned:** After the non-return policy fires, same money and ownership outcome as the cap.  
-5. **Search:** A borrower 500 m away sees the book; a borrower outside the chosen radius does not.  
-6. **Safety:** A signed-out user cannot read exact coordinates. A reported listing can be removed from search.
+1. **Signup:** A 7-year-old signs up with phone OTP and can borrow without parental approval.  
+2. **List copies:** Two owners list the same title at different coordinates. Both appear as separate copies.  
+3. **Search:** Default results are within 1 km. The borrower extends the radius and toggles map vs distance-sorted list.  
+4. **New borrower:** An account under one week old sees high-deposit books sorted lower and a “new borrower” badge.  
+5. **Waitlist:** Owner picks a borrower from the waitlist.  
+6. **Expiry:** An ignored borrow request expires after 2 days.  
+7. **Loan:** Agreed days at least 1. Extension succeeds while rent stays under deposit and fails at the cap.  
+8. **Early return:** Rent is pro-rated. Owner confirm releases the deposit.  
+9. **Owner silent:** Two days after return with no owner confirm, deposit auto-releases to the borrower.  
+10. **Late return within cap:** Owner keeps full accrued rent.  
+11. **Forfeit:** Non-return or rent exceeding deposit forfeits the deposit to the owner; borrower keeps the book.  
+12. **Concurrent borrows:** One kid holds two loans, each with its own deposit.  
+13. **Pause:** Owner pauses a listing; it leaves available search.  
+14. **Account deletion:** Active borrows finish; listings archive or hide afterward.  
+15. **Ratings and history:** Ratings are public both ways. Owners see books taken, returned, and forfeited.  
+16. **Block:** Either side can block; the other sees a generic message.  
+17. **Flags:** Listing stays visible after reports until a moderator acts, and auto-hides at 20 reports.  
+18. **Chat:** Messages remain readable after the loan ends.  
+19. **Damage:** Claim goes to the parent moderator pool.  
+20. **Currency and language:** Amounts are INR. UI is English. No payment processor is invoked.
 
-## 10. Open decisions to lock before coding
+## 10. Resolved Decisions
 
-- Calendar-day vs 24-hour rent periods (plan recommends calendar days, pickup day = day 1).
-- Grace period after the cap date before automatic forfeit, if cap and “never returned” should be distinct timers.
-- Whether listings require moderator approval or post-publication review.
-- Payment provider partial capture vs capture-and-refund.
-- Minimum and maximum deposit and daily rent.
-- Whether a kept book can be listed again by the borrower.
+The forty grilling questions are resolved by Deepak’s confirmed decisions.
 
-Once those decisions are recorded, implementation can start at phase 1.
+1. **Minimum age.** Minimum age is 7. Kids borrow themselves. No separate upper age cutoff was set for launch.
+2. **Age verification.** Signup uses phone number OTP verification. Age 7 is enforced as an account rule.
+3. **Parental consent.** No parental approval until a payment gateway is planned.
+4. **Guardian identity.** No guardian identity check at launch. Kids act on their own OTP-verified accounts.
+5. **Adults.** Launch accounts are self-serve for users aged 7 and up. Kids borrow themselves. There is no guardian-operated borrowing role at launch.
+6. **How coordinates are set.** Each listing stores location coordinates. Each copy is pinned to its own coordinates.
+7. **Public location display.** Search uses a map view and a distance-sorted list. Default radius is 1 km. Coordinates are listing fields used for that search.
+8. **When coordinates are used.** Nearby search and pickup use the listing coordinates. No delayed-reveal rule was added.
+9. **Home vs public pickup.** Each copy is pinned to its own coordinates. No public-place-only restriction was adopted.
+10. **Deposit hold.** Phase one uses an honor-system promise flag. No payment processor.
+11. **Whose payment method.** No payment method at launch. The deposit is a promise on the loan.
+12. **Failed authorization.** Not applicable in phase one. A later gateway must fit the same Deposit model.
+13. **Forfeited deposit destination.** The deposit is forfeited to the owner.
+14. **Book after forfeit.** The borrower keeps the book.
+15. **Release timing.** Owner must confirm receipt before the deposit releases. If the owner does not confirm within 2 days, the deposit auto-releases to the borrower. Forfeit follows the cap and non-return rules.
+16. **Currency.** INR. India launch.
+17. **Payment rails.** None in phase one. Architecture must allow a payment gateway later without redesigning loan and deposit.
+18. **Cash vs hold.** Phase one is honor system. No digital processor hold.
+19. **Who decides disputes.** Damage claims are handled by the parent moderator pool. Deepak moderates first, then parent volunteers.
+20. **Evidence and deadline.** Damage claims go to that moderator pool. Chat is retained forever and is available for review. Owner-confirm SLA is 2 days.
+21. **Default outcome.** If the owner does not confirm receipt within 2 days, the deposit auto-releases to the borrower. Cap and non-return forfeit to the owner.
+22. **Listing standard.** Title and author required. Photo optional. Category/genre recorded. No extra condition-grade list was adopted.
+23. **Damage policy.** Damage claims are handled by the parent moderator pool. Rent remains capped at the deposit.
+24. **Unusable book.** Treated as a damage claim for the parent moderator pool, unless the book is not returned, in which case the non-return forfeit rule applies.
+25. **Maximum borrow duration.** Loan has agreed days, minimum 1. Extensions allowed while rent stays under the deposit. The deposit cap is the hard money limit.
+26. **Extensions.** Allowed while rent stays under the deposit.
+27. **Multiple active borrows of one copy.** One listing is one physical copy and has one active loan. A kid may hold concurrent borrows of different copies, each with its own deposit. No per-kid concurrent cap.
+28. **Multiple copies.** Each copy is its own listing with its own coordinates. Multiple owners may list the same title.
+29. **Listing review.** Flagged books stay visible until a moderator acts. Auto-hide at 20 reports. Pre-publish approval was not adopted.
+30. **Inappropriate content.** Users flag/report. Moderators act. Listings auto-hide at 20 reports.
+31. **Reporting.** Flag/Report is in the model. No guardian notification at launch, because there is no parental-approval flow yet.
+32. **Moderation response time.** Deepak moderates first. No separate hour SLA was set. Owner-confirm SLA is 2 days. Request expiry is 2 days.
+33. **Stored kid data.** Phone number for OTP, account age/created time, listings, loans, deposits, chat, ratings, blocks, flags, favorites, and history. Retention is indefinite.
+34. **Public data.** Ratings both ways are public. Borrower history (taken, returned, forfeited) is visible to owners. New-borrower badge is shown.
+35. **Retention and deletion.** Indefinite retention. No auto-delete. Chat retained forever after the loan ends. Owner account deletion lets active borrows finish, then archives or hides listings.
+36. **Third parties.** Launch notifications use push and SMS. No ads program was adopted. Data retention remains indefinite.
+37. **Legal regime.** India launch, INR, English website. No additional named-statute program was added beyond those launch constraints.
+38. **Rent day-count.** Rent accrues daily. Minimum loan is 1 day. Early return is pro-rated.
+39. **Non-return timer.** Non-return forfeits the deposit to the owner and the borrower keeps the book. Ignored requests expire after 2 days. Owner confirm SLA is 2 days.
+40. **Platform fees.** No platform fee was adopted. Phase one has no payment processor.
 
-## Open Questions for the Owner
-
-Ask Deepak these before building. Each question needs a concrete rule the schema, API, payments, and UI can enforce. Do not accept a preference without a number, a yes/no, or a named party.
-
-1. **Who can join — minimum age.** What is the minimum age to create a kid account, and what is the maximum age at which a user must still be treated as a kid (for example, under 13, under 16, or under 18)? Name the exact ages.
-
-2. **Who can join — age verification.** How is age checked at signup: self-declared date of birth, guardian attestation, school ID, government ID, or a third-party age-verification vendor? Pick one method and say what happens if the check fails.
-
-3. **Who can join — parental consent.** Must a named guardian approve the kid account before the kid can list or borrow, or can a kid browse first and only need consent at the first listing or loan? State the exact gate.
-
-4. **Who can join — guardian identity.** Must the guardian complete a verified identity check (phone OTP, email plus ID, or payment-method verification) before the kid can transact? Yes or no, and which check.
-
-5. **Who can join — adults.** Can adults without a linked kid list or borrow books, or is the catalog limited to guardian-linked kids only? Yes or no.
-
-6. **Location — how coordinates are set.** When a kid lists a book, must they drop an exact map pin, type an address that is geocoded, or choose a named public place from a list? Pick one required method.
-
-7. **Location — exact pin vs approximate area in public search.** What do other users see before a loan is accepted: the exact pin, a pin rounded to a grid (state the grid size in meters), a circle of radius N meters, or only a neighborhood name? Give the exact public representation.
-
-8. **Location — when the exact pin is revealed.** At which loan state does the borrower receive the exact coordinates: on request, on accept, on deposit hold, or only after both parties confirm they will meet? Name the state.
-
-9. **Location — home addresses.** Are home addresses allowed as pickup points, or must every listing use a public place (library, school gate, community center, shop)? If homes are allowed, who may see the exact address?
-
-10. **Deposit hold — real processor vs honor system.** For the first launch, is the deposit a real authorization on a payment processor, a ledger entry with no money movement, or an honor-system promise with no hold at all? Pick one.
-
-11. **Deposit hold — whose payment method.** If money is held, whose card, UPI, or wallet is charged: the borrowing kid, the borrowing guardian, or either? Name the only allowed payer.
-
-12. **Deposit hold — failed authorization.** If the hold fails, is the loan cancelled immediately, left pending for N hours, or converted to an honor-system loan? Give the rule and any timeout in hours.
-
-13. **Forfeited deposit — destination.** When rent hits the cap or the book is never returned, does 100% of the deposit go to the owner’s guardian, does the platform keep a fee (state the percent), or is part held in escrow? Give the exact split.
-
-14. **Forfeited deposit — book ownership.** After forfeit, does the borrower become the recorded owner of that physical book, does the original owner keep a claim, or is ownership left undefined? Pick one, and say whether the borrower may relist the book.
-
-15. **Forfeited deposit — payout timing.** Is the forfeited amount paid out immediately, after a dispute window of N days, or only when the owner requests withdrawal? Give N or the trigger.
-
-16. **Currency.** Which single currency is used at launch (for example INR only)? Are other currencies blocked?
-
-17. **Payment rails.** Which rails are supported at launch: UPI, cards, net banking, wallets, or cash recorded in-app? List the allowed rails and the processor (for example Stripe, Razorpay, or none).
-
-18. **Payment rails — cash.** If families settle rent in cash at pickup, does the app still require a digital deposit hold, or is cash allowed to replace the hold? Yes or no.
-
-19. **Disputes — who decides.** When owner and borrower disagree (returned vs not returned, damaged vs fine), who makes the binding decision: the two guardians, a platform moderator, or an automatic timeout rule? Name the decision-maker.
-
-20. **Disputes — evidence and deadline.** What evidence is required (photos, timestamps, chat logs), and how many hours or days does each side have to respond before the default outcome applies? Give the evidence list and the deadline.
-
-21. **Disputes — default outcome.** If neither side responds by the deadline, does the deposit refund to the borrower, pay the owner, or stay frozen until a moderator acts? Pick one default.
-
-22. **Book condition — listing standard.** What condition grades must a listing use (for example new / good / worn), and is a photo of the cover and of any damage required before publish? Yes or no for required photos, and list the allowed grades.
-
-23. **Damage policy.** If the owner claims damage on return, is the extra charge taken from the remaining deposit only, allowed to exceed the deposit, or forbidden (deposit cap is the only money at risk)? Pick one, and state whether normal wear is excluded.
-
-24. **Damage policy — missing pages or unusable book.** If the book comes back unusable, is that treated as a return with damage, as a non-return with full deposit forfeit, or as a moderator case? Pick one.
-
-25. **Maximum borrow duration.** Is the maximum loan length equal to the deposit-cap day (`floor(D / R)`), a fixed platform maximum of N days, or the shorter of the two? Give N if a platform maximum exists.
-
-26. **Maximum borrow duration — extensions.** Can the borrower extend a loan, and if yes, how many times and only if the owner accepts? Give the number of allowed extensions or state that extensions are not allowed.
-
-27. **Multiple active borrows of one book.** Can one physical listing be borrowed by more than one kid at the same time? Answer yes or no. If no, confirm that a second request is rejected while a loan is `requested`, `deposit_held`, or `picked_up`.
-
-28. **Multiple copies.** If a kid owns two copies of the same title, must each copy be a separate listing with its own deposit, rent, and location? Yes or no.
-
-29. **Moderation — who reviews listings.** Are new listings published immediately and reviewed only after a report, or blocked in `pending_review` until a moderator or automated check approves them? Pick one.
-
-30. **Moderation — inappropriate content.** What content is banned (list categories: sexual content, violence, hate, personal contact info, off-topic items that are not books), and what is the penalty for a first offense: hide listing, suspend for N days, or permanent ban?
-
-31. **Moderation — reporting.** Can any signed-in user report a listing, loan, or account, and must a guardian be notified when their kid is reported? Yes or no for each.
-
-32. **Moderation — response time.** Within how many hours must a moderator act on a safety report involving a minor? Give the SLA in hours.
-
-33. **Data privacy for minors — what is stored.** Which kid fields are stored: display name, real name, date of birth, school, phone, email, photo, exact home location? List allowed fields and forbidden fields.
-
-34. **Data privacy for minors — what is public.** Which of those fields appear on a public profile or listing card? List the public fields. If the public profile shows only a first name or nickname, say so.
-
-35. **Data privacy for minors — retention and deletion.** When a guardian deletes a kid account, are listings, loan history, chat, location logs, and payment records deleted within N days, or retained for M years for disputes and law? Give N and M.
-
-36. **Data privacy for minors — third parties.** May kid location, photos, or identifiers be sent to analytics, ads, or map vendors beyond what is required to render the map? Yes or no, and name any allowed vendors.
-
-37. **Data privacy for minors — legal regime.** Which privacy rules govern launch: India’s DPDP Act, COPPA, GDPR-K, or another named regime? Name the regime the product must comply with on day one.
-
-38. **Rent day-count.** Does day 1 start on the calendar date of confirmed pickup in the listing’s timezone, or 24 hours after the pickup timestamp? Pick one rule.
-
-39. **Non-return timer.** After the deposit cap is reached, is forfeit immediate, or is there a grace period of N days during which the borrower can still return the book and pay only the capped deposit? Give N, including zero.
-
-40. **Platform fees.** Does the platform take a fee from daily rent, from the deposit, or from neither? If a fee exists, give the percent or flat amount and who pays it.
+Implementation can start at phase 1 with these decisions locked.
